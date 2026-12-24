@@ -1,0 +1,9 @@
+{
+  "name": "@carrito/api-client",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  }
+}

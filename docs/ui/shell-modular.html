@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell modular · tarjetas flotantes</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style>
+  .scroll-fino { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+</style>
+</head>
+<body class="h-dvh overflow-hidden bg-slate-100 text-slate-800 flex flex-col">
+
+<!-- Header estático, ancho completo -->
+<header class="h-14 shrink-0 bg-white border-b border-slate-200 flex items-center gap-2 px-3 z-30">
+  <button id="btnIzq" class="size-9 rounded-lg hover:bg-slate-100 grid place-items-center" aria-label="Mostrar u ocultar menú" title="Menú">☰</button>
+  <div class="font-semibold ml-1">El Carrito</div>
+  <div class="text-sm text-slate-400 hidden sm:block">/ Dashboard / Pedidos</div>
+  <div class="flex-1 max-w-md mx-auto">
+    <input class="w-full h-9 rounded-lg bg-slate-100 px-3 text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="Buscar pedido, producto o mesa…">
+  </div>
+  <button data-panel="ayuda" class="abrir-panel size-9 rounded-lg hover:bg-slate-100 grid place-items-center" aria-label="Ayuda" title="Ayuda">?</button>
+  <button data-panel="sistema" class="abrir-panel size-9 rounded-lg hover:bg-slate-100 grid place-items-center" aria-label="Configuración del sistema" title="Configuración">⚙</button>
+  <button data-panel="cuenta" class="abrir-panel size-8 rounded-full bg-blue-600 text-white grid place-items-center text-sm" aria-label="Cuenta y perfil" title="Cuenta">AP</button>
+</header>
+
+<div class="flex flex-1 min-h-0 gap-3 p-3 relative">
+
+  <!-- Panel izquierdo: tarjeta flotante -->
+  <aside id="izq" class="scroll-fino shrink-0 w-60 min-h-0 bg-white rounded-2xl shadow-lg border border-slate-200 overflow-y-auto max-md:absolute max-md:inset-y-3 max-md:left-3 max-md:z-20">
+    <nav class="p-3 space-y-1 text-sm">
+      <p class="px-2 pt-1 pb-2 text-xs uppercase tracking-wide text-slate-400">Operación</p>
+      <a class="block rounded-lg px-3 py-2 bg-blue-50 text-blue-700 font-medium">Pedidos</a>
+      <a class="block rounded-lg px-3 py-2 hover:bg-slate-100">Cocina</a>
+      <a class="block rounded-lg px-3 py-2 hover:bg-slate-100">Caja</a>
+      <a class="block rounded-lg px-3 py-2 hover:bg-slate-100">Carta</a>
+      <a class="block rounded-lg px-3 py-2 hover:bg-slate-100">Cierre de turno</a>
+      <p class="px-2 pt-4 pb-2 text-xs uppercase tracking-wide text-slate-400">Negocio</p>
+      <a class="block rounded-lg px-3 py-2 hover:bg-slate-100">Mesas y QR</a>
+      <a class="block rounded-lg px-3 py-2 hover:bg-slate-100">Movimientos</a>
+    </nav>
+  </aside>
+
+  <!-- Body: contenido central -->
+  <main class="scroll-fino flex-1 min-w-0 min-h-0 overflow-y-auto pr-1">
+    <section class="bg-white rounded-2xl shadow-lg border border-slate-200 p-5 mb-3">
+      <h1 class="text-xl font-semibold">Pedidos en curso</h1>
+      <p class="text-sm text-slate-500">Caja 1 abierta · actualizado hace 5 s</p>
+    </section>
+    <div id="grilla" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"></div>
+  </main>
+
+<!-- Panel derecho: empuja al body, como el izquierdo. Se abre desde ⚙, ? o el avatar -->
+<aside id="der" class="hidden shrink-0 w-80 min-h-0 bg-white rounded-2xl shadow-lg border border-slate-200 flex-col overflow-hidden max-md:absolute max-md:inset-y-3 max-md:right-3 max-md:z-20 max-md:w-[calc(100vw-1.5rem)]">
+  <div class="flex items-center justify-between px-4 pt-4 pb-2">
+    <p id="tituloPanel" class="font-semibold">Cuenta</p>
+    <button id="cerrarPanel" class="size-8 rounded-lg hover:bg-slate-100" aria-label="Cerrar panel">✕</button>
+  </div>
+  <nav class="flex gap-1 px-3 text-sm border-b border-slate-200 pb-2">
+    <button data-tab="perfil" class="tab whitespace-nowrap rounded-lg px-2.5 py-1.5 hover:bg-slate-100">Perfil</button>
+    <button data-tab="cuenta" class="tab whitespace-nowrap rounded-lg px-2.5 py-1.5 hover:bg-slate-100">Cuenta</button>
+    <button data-tab="sistema" class="tab whitespace-nowrap rounded-lg px-2.5 py-1.5 hover:bg-slate-100">Sistema</button>
+    <button data-tab="ayuda" class="tab whitespace-nowrap rounded-lg px-2.5 py-1.5 hover:bg-slate-100">Ayuda</button>
+    <button data-tab="acerca" class="tab whitespace-nowrap rounded-lg px-2.5 py-1.5 hover:bg-slate-100">Acerca de</button>
+  </nav>
+  <div class="scroll-fino flex-1 min-h-0 overflow-y-auto p-4 text-sm space-y-4">
+
+    <section data-seccion="perfil" class="space-y-3">
+      <div class="flex items-center gap-3">
+        <div class="size-12 rounded-full bg-blue-600 text-white grid place-items-center">AP</div>
+        <div>
+          <p class="font-semibold">Ana Pérez</p>
+          <p class="text-slate-500">Dueña · Local Centro</p>
+        </div>
+      </div>
+      <label class="block">Nombre<input class="mt-1 w-full h-9 rounded-lg border border-slate-300 px-3" value="Ana Pérez"></label>
+      <label class="block">Correo<input class="mt-1 w-full h-9 rounded-lg border border-slate-300 px-3" value="ana@ejemplo.cl"></label>
+      <button class="w-full h-9 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700">Guardar perfil</button>
+    </section>
+
+    <section data-seccion="cuenta" class="space-y-3">
+      <div class="rounded-xl border border-slate-200 p-3">
+        <p class="font-medium">Plan Gratis</p>
+        <p class="text-slate-500">1 caja · 100 pedidos al mes por caja</p>
+        <div class="mt-2 h-2 rounded-full bg-slate-100"><div class="h-2 w-[65%] rounded-full bg-blue-600"></div></div>
+        <p class="mt-1 text-xs text-slate-500">65 de 100 pedidos usados este mes</p>
+      </div>
+      <button class="w-full h-9 rounded-lg border border-slate-300 hover:bg-slate-50">Ver planes</button>
+      <button class="w-full h-9 rounded-lg text-red-600 hover:bg-red-50">Cerrar sesión</button>
+    </section>
+
+    <section data-seccion="sistema" class="space-y-3">
+      <label class="flex items-center justify-between">Sonido de avisos de cocina <input type="checkbox" checked class="size-4"></label>
+      <label class="flex items-center justify-between">Imprimir voucher automático <input type="checkbox" class="size-4"></label>
+      <label class="flex items-center justify-between">Mostrar tiempos en pantalla <input type="checkbox" checked class="size-4"></label>
+      <label class="block">Idioma
+        <select class="mt-1 w-full h-9 rounded-lg border border-slate-300 px-2"><option>Español (Chile)</option><option>English</option></select>
+      </label>
+    </section>
+
+    <section data-seccion="ayuda" class="space-y-2">
+      <details class="rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer font-medium">¿Cuánto dura un pedido sin pagar?</summary><p class="mt-2 text-slate-500">Expira a los 20 minutos o al cerrar la última caja.</p></details>
+      <details class="rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer font-medium">¿Qué pasa si el cliente paga tarde?</summary><p class="mt-2 text-slate-500">Con caja abierta, el pedido pasa a cocina. Si no, se devuelve.</p></details>
+      <details class="rounded-lg border border-slate-200 p-3"><summary class="cursor-pointer font-medium">¿Funciona sin internet?</summary><p class="mt-2 text-slate-500">Sí, la caja cobra en efectivo y tarjeta y sincroniza al volver.</p></details>
+    </section>
+
+    <section data-seccion="acerca" class="space-y-2 text-slate-600">
+      <p class="font-semibold text-slate-800">El Carrito</p>
+      <p>Versión BETA. Nombre provisorio.</p>
+      <p>Cada negocio usa su propio número de WhatsApp.</p>
+    </section>
+  </div>
+</aside>
+
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const der = $('der');
+  const titulos = { perfil: 'Perfil', cuenta: 'Cuenta', sistema: 'Sistema', ayuda: 'Ayuda', acerca: 'Acerca de' };
+
+  function mostrarTab(tab) {
+    document.querySelectorAll('[data-seccion]').forEach(s => s.classList.toggle('hidden', s.dataset.seccion !== tab));
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('bg-blue-50', b.dataset.tab === tab));
+    $('tituloPanel').textContent = titulos[tab];
+  }
+  function abrirPanel(tab) { mostrarTab(tab); der.classList.remove('hidden'); der.classList.add('flex'); }
+  function cerrarPanel() { der.classList.add('hidden'); der.classList.remove('flex'); }
+
+  $('btnIzq').onclick = () => $('izq').classList.toggle('hidden');
+  document.querySelectorAll('.abrir-panel').forEach(b => b.onclick = () => abrirPanel(b.dataset.panel));
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => mostrarTab(b.dataset.tab));
+  $('cerrarPanel').onclick = cerrarPanel;
+  mostrarTab('cuenta');
+
+  // Tarjetas de ejemplo: datos ficticios
+  const pedidos = [
+    ['#23', 'Mesa 2', 'En cocina', '6 min'],
+    ['#24', 'Mesa 6', 'Pagado', '2 min'],
+    ['#25', 'Para llevar', 'Esperando pago', '—'],
+    ['#26', 'Mesa 1', 'Listo', 'entregar'],
+    ['#27', 'Mesa 4', 'En cocina', '9 min'],
+    ['#28', 'QR · Vitrina', 'Pagado', '1 min']
+  ];
+  $('grilla').innerHTML = pedidos.map(([n, lugar, estado, tiempo]) => `
+    <article class="bg-white rounded-2xl shadow-lg border border-slate-200 p-4">
+      <div class="flex items-center justify-between">
+        <span class="font-semibold">${n}</span>
+        <span class="text-xs rounded-full bg-slate-100 px-2 py-0.5">${estado}</span>
+      </div>
+      <p class="text-sm text-slate-500 mt-1">${lugar}</p>
+      <p class="text-sm mt-3">Tiempo: <span class="font-medium">${tiempo}</span></p>
+    </article>`).join('');
+</script>
+</body>
+</html>

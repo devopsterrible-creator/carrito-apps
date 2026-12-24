@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Archivos locales de instrucciones del IDE: se crean en cada máquina, no se versionan
+.local-ide/
