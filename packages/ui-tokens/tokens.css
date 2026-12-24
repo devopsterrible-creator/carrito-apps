@@ -1,5 +1,8 @@
 /* Tema compartido. Ninguna pantalla escribe colores ni medidas a mano. */
 
+/* Tipografía Inter autoalojada (SIL OFL) para cumplir la CSP sin fuentes de terceros. */
+@import "@fontsource-variable/inter";
+
 /* Preline UI (versión gratuita): variantes y clases que agregan sus componentes. */
 @import "preline/variants.css";
 @source "../../node_modules/preline/dist/*.js";
@@ -8,19 +11,222 @@
 @source "../ui/src";
 
 @theme {
-  --color-marca: #1f6feb; /* se reemplaza en tiempo de ejecución con el color del negocio */
-  --color-texto: #1d1d1f;
-  --color-fondo: #f5f5f7;
+  /* Marca principal y degradado (brief de marca). */
+  /* --color-marca y --color-sobre-marca pueden reemplazarse en :root en tiempo de ejecución. */
+  --color-marca: #c2410c;
+  --color-marca-clara: #f97316;
+  --color-marca-oscura: #9a3412;
+  --color-sobre-marca: #ffffff;
+  --color-marca-hover: color-mix(in srgb, var(--color-marca) 88%, var(--color-superficie));
+  --color-marca-suave: color-mix(in srgb, var(--color-marca) 12%, var(--color-superficie));
+  --color-marca-texto: color-mix(in srgb, var(--color-marca) 75%, var(--color-texto));
+
+  /* Neutros — tema claro (por defecto). */
+  --color-fondo: #fafaf9;
   --color-superficie: #ffffff;
-  --color-ok: #1a7f37;
-  --color-alerta: #bf8700;
-  --color-error: #cf222e;
+  --color-superficie-sutil: #f5f5f4;
+  --color-texto: #1c1917;
+  --color-texto-secundario: #57534e;
+  --color-texto-tenue: #57534e;
+  --color-borde: #e7e5e4;
+  --color-borde-fuerte: #78716c;
+  --color-scroll: #a8a29e;
+
+  /* Neutros — tema oscuro (listos para el ajuste de tema de usuario). */
+  --color-fondo-oscuro: #0c0a09;
+  --color-superficie-oscuro: #1c1917;
+  --color-superficie-sutil-oscuro: #292524;
+  --color-texto-oscuro: #fafaf9;
+  --color-texto-secundario-oscuro: #d6d3d1;
+  --color-borde-oscuro: #44403c;
+  --color-borde-fuerte-oscuro: #78716c;
+
+  /* Estados semánticos. */
+  --color-ok: #15803d;
+  --color-ok-suave: color-mix(in srgb, var(--color-ok) 12%, var(--color-superficie));
+  --color-alerta: #b45309;
+  --color-alerta-suave: color-mix(in srgb, var(--color-alerta) 14%, var(--color-superficie));
+  --color-error: #b91c1c;
+  --color-error-suave: color-mix(in srgb, var(--color-error) 10%, var(--color-superficie));
+
+  /* Radios. */
+  --radius-control: 8px;
   --radius-panel: 12px;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-tarjeta: 16px;
+
+  /* Medidas del shell modular y objetivos táctiles (48 px mínimo; 56 px en cocina). */
+  --spacing-header: 56px;
+  --spacing-panel-izq: 240px;
+  --spacing-panel-der: 320px;
+  --spacing-shell-gap: 12px;
+  --spacing-tactil: 48px;
+  --spacing-tactil-cocina: 56px;
+
+  /* Elevación sutil de tarjetas flotantes (sin resplandor exterior). */
+  --shadow-panel: 0 10px 15px -3px rgba(12, 10, 9, 0.08), 0 4px 6px -4px rgba(12, 10, 9, 0.05);
+
+  /* Tipografía y escala (listos para personalización futura). */
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --text-cocina-numero: 64px;
 }
 
+:root {
+  /* Escala tipográfica base (100 % por defecto; lista para 115, 130 y 150 %). */
+  --escala-texto: 1;
+
+  /* Degradado de botones de resalte: luz arriba, principal al centro, sombra abajo. */
+  --gradiente-marca: linear-gradient(
+    180deg,
+    var(--color-marca-clara) 0%,
+    var(--color-marca) 50%,
+    var(--color-marca-oscura) 100%
+  );
+
+  /* Botones de resalte: sin resplandor exterior; solo luz interior y sombra de borde. */
+  --sombra-boton-resalte:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(12, 10, 9, 0.24),
+    0 1px 2px rgba(12, 10, 9, 0.18);
+  --sombra-boton-resalte-activo:
+    inset 0 2px 4px rgba(12, 10, 9, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  /* Vidrio solo para paneles y tarjetas flotantes del shell (nunca en caja ni cocina). */
+  --vidrio-opacidad-min: 55%;
+  --vidrio-opacidad: 62%;
+  --vidrio-blur: 16px;
+  --vidrio-saturacion: 180%;
+  --vidrio-borde: rgba(255, 255, 255, 0.22);
+  --vidrio-luz-superior: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Mapeo de tokens oscuros listo para cuando se habilite el ajuste de tema. */
+[data-tema="oscuro"] {
+  --color-fondo: var(--color-fondo-oscuro);
+  --color-superficie: var(--color-superficie-oscuro);
+  --color-superficie-sutil: var(--color-superficie-sutil-oscuro);
+  --color-texto: var(--color-texto-oscuro);
+  --color-texto-secundario: var(--color-texto-secundario-oscuro);
+  --color-texto-tenue: var(--color-texto-secundario-oscuro);
+  --color-borde: var(--color-borde-oscuro);
+  --color-borde-fuerte: var(--color-borde-fuerte-oscuro);
+}
+
 body {
+  font-family: var(--font-sans);
   background: var(--color-fondo);
   color: var(--color-texto);
+}
+
+/* Botones de resalte: degradado, luz interior y sombra de borde (sin resplandor exterior). */
+.boton-resalte {
+  background-color: var(--color-marca);
+  background-image: var(--gradiente-marca);
+  color: var(--color-sobre-marca);
+  box-shadow: var(--sombra-boton-resalte);
+  transition: filter 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+}
+
+.boton-resalte:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.boton-resalte:active:not(:disabled) {
+  box-shadow: var(--sombra-boton-resalte-activo);
+  transform: scale(0.98);
+}
+
+.boton-resalte:focus-visible {
+  outline: 3px solid var(--color-marca);
+  outline-offset: 2px;
+}
+
+.boton-resalte:disabled {
+  background-image: none;
+  background-color: var(--color-superficie-sutil);
+  color: var(--color-texto-secundario);
+  box-shadow: none;
+}
+
+/* Superficie de vidrio exclusiva para paneles y tarjetas flotantes del shell. */
+.superficie-vidrio {
+  background-color: color-mix(in srgb, var(--color-superficie) var(--vidrio-opacidad), transparent);
+  -webkit-backdrop-filter: blur(var(--vidrio-blur)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-blur)) saturate(var(--vidrio-saturacion));
+  border-color: var(--color-borde);
+  box-shadow: var(--vidrio-luz-superior), var(--shadow-panel);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .superficie-vidrio {
+    background-color: var(--color-superficie);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--color-borde);
+    box-shadow: var(--shadow-panel);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-texto: #000000;
+    --color-texto-secundario: #000000;
+    --color-texto-tenue: #000000;
+    --color-superficie: #ffffff;
+    --color-fondo: #ffffff;
+    --color-borde: #000000;
+    --color-borde-fuerte: #000000;
+  }
+
+  [data-tema="oscuro"] {
+    --color-texto: #ffffff;
+    --color-texto-secundario: #ffffff;
+    --color-texto-tenue: #ffffff;
+    --color-superficie: #000000;
+    --color-fondo: #000000;
+    --color-borde: #ffffff;
+    --color-borde-fuerte: #ffffff;
+  }
+
+  .superficie-vidrio {
+    background-color: var(--color-superficie);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--color-texto);
+    border-width: 2px;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boton-resalte,
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  .boton-resalte:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.scroll-fino {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scroll) transparent;
+}
+
+.scroll-fino::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scroll-fino::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-fino::-webkit-scrollbar-thumb {
+  background-color: var(--color-scroll);
+  border-radius: 9999px;
 }
