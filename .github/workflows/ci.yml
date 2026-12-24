@@ -11,6 +11,47 @@ jobs:
       - run: bash scripts/revisar-referencias.sh
       - run: npm ci
       - run: npm audit --audit-level=high
+      - name: Buscar colores escritos a mano fuera de packages/ui-tokens
+        run: |
+          set -euo pipefail
+          ARCHIVOS=$(find apps packages -type f \
+            \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' -o -name '*.css' -o -name '*.html' \) \
+            -not -path '*/node_modules/*' \
+            -not -path '*/dist/*' \
+            -not -path 'packages/ui-tokens/*' \
+            -not -path 'packages/api-client/src/esquema.d.ts' \
+            -not -name '*.test.*' \
+            | sort)
+          if [ -z "$ARCHIVOS" ]; then
+            echo "Sin archivos para revisar"
+            exit 0
+          fi
+          PATRON_HEX='#[0-9a-fA-F]{3,8}\b'
+          PATRON_FUNC='\b(rgba?|hsla?|oklch|oklab)\s*\('
+          PATRON_TAILWIND='(^|[^a-zA-Z0-9_-])(bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow)-((slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)(-[0-9]{2,3})?|white|black)([^a-zA-Z0-9_-]|$)'
+          FALLO=0
+          if echo "$ARCHIVOS" | xargs -r grep -n -E "$PATRON_HEX"; then
+            echo "Se encontraron colores hexadecimales fuera de packages/ui-tokens"
+            FALLO=1
+          fi
+          if echo "$ARCHIVOS" | xargs -r grep -n -i -E "$PATRON_FUNC"; then
+            echo "Se encontraron funciones de color literales fuera de packages/ui-tokens"
+            FALLO=1
+          fi
+          if echo "$ARCHIVOS" | xargs -r grep -n -E "$PATRON_TAILWIND"; then
+            echo "Se encontraron clases de color fijas de Tailwind fuera de packages/ui-tokens"
+            FALLO=1
+          fi
+          if [ "$FALLO" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Sin colores escritos a mano fuera de packages/ui-tokens"
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
-      # Con carrito-backend publicado: regenerar el cliente y fallar si hay diferencias (APP-H01).
+      # Regeneración del cliente de API desde ../carrito-backend (APP-H01-T04).
+      # Pendiente hasta que carrito-backend esté publicado y accesible desde CI (ver docs/preguntas.md).
+      # - name: Verificar cliente de API actualizado
+      #   run: |
+      #     npm run api:generar
+      #     git diff --exit-code packages/api-client/src/esquema.d.ts
