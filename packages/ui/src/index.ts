@@ -1,2 +1,25 @@
-// Componentes compartidos de las cuatro apps. El shell modular va en ./shell (APP-H01).
-export {};
+// Componentes compartidos de las cuatro apps.
+export {
+  Acordeon,
+  Boton,
+  CampoTexto,
+  Insignia,
+  Tarjeta,
+  type AcordeonProps,
+  type BotonProps,
+  type CampoTextoProps,
+  type InsigniaProps,
+  type TamanoBoton,
+  type VarianteBoton,
+  type VarianteInsignia,
+} from './componentes';
+export {
+  ORDEN_TABS_PANEL_DERECHO,
+  ShellModular,
+  TITULOS_PANEL_DERECHO,
+  type ContenidoPaneles,
+  type GrupoNavegacion,
+  type ItemNavegacion,
+  type ShellModularProps,
+  type TabPanelDerecho,
+} from './shell';
