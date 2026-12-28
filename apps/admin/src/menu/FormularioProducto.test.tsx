@@ -266,9 +266,12 @@ describe('FormularioProducto', () => {
       'Ingresa el precio en pesos, sin decimales.',
     );
 
-    // Superar el tope conserva el valor anterior
+    // Superar el tope conserva el valor anterior y lo explica
     fireEvent.change(campoPrecio, { target: { value: '100000000' } });
     expect(campoPrecio.value).toBe('$6.700');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'El precio máximo es $99.999.999.',
+    );
 
     // Escribir una letra en medio conserva el cursor donde estaba
     campoPrecio.setSelectionRange(2, 2);

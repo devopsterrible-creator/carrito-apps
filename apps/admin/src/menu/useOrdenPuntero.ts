@@ -20,6 +20,10 @@ export function moverElemento<T>(lista: readonly T[], desde: number, hasta: numb
   return copia;
 }
 
+function firmaOrdenIds(lista: readonly { id: string }[]): string {
+  return lista.map((item) => item.id).join('\0');
+}
+
 function buscarContenedorDesplazable(elemento: HTMLElement | null): HTMLElement | null {
   let actual = elemento?.parentElement ?? null;
   while (actual && actual !== document.body && actual !== document.documentElement) {
@@ -38,6 +42,19 @@ export interface OpcionesUseOrdenPuntero<T extends { id: string; nombre: string 
   onReordenarLocal: (nuevos: T[]) => void;
   onConfirmarOrden: (ids: string[]) => void;
   onAnunciar: (mensaje: string) => void;
+}
+
+interface EstadoArrastre<T extends { id: string; nombre: string }> {
+  id: string;
+  pointerId: number;
+  cambio: boolean;
+  ordenInicial: T[];
+  listaTrabajo: T[];
+  ordenesEnviados: Set<string>;
+  esperandoPintado: boolean;
+  recalcularTrasPintado: boolean;
+  ultimoY: number;
+  contenedorScroll: HTMLElement | null;
 }
 
 /**
@@ -59,19 +76,7 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
   const filasRef = useRef<Map<string, HTMLElement>>(new Map());
   const rafAutoScrollRef = useRef<number | null>(null);
   const listenersActivosRef = useRef<(() => void) | null>(null);
-  const estadoArrastreRef = useRef<{
-    id: string;
-    indiceActual: number;
-    pointerId: number;
-    cambio: boolean;
-    ordenInicial: T[];
-    ultimoY: number;
-    contenedorScroll: HTMLElement | null;
-  } | null>(null);
-
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
+  const estadoArrastreRef = useRef<EstadoArrastre<T> | null>(null);
 
   useEffect(() => {
     onReordenarLocalRef.current = onReordenarLocal;
@@ -99,35 +104,90 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
     };
   }, [limpiarListeners]);
 
-  const recalcularPosicion = useCallback((y: number) => {
+  const cancelarArrastreExterno = useCallback(
+    (nuevosItems: T[]) => {
+      limpiarListeners();
+      estadoArrastreRef.current = null;
+      itemsRef.current = nuevosItems;
+      setArrastrandoId(null);
+    },
+    [limpiarListeners],
+  );
+
+  const recalcularPosicion = useCallback(
+    (y: number) => {
+      const arrastre = estadoArrastreRef.current;
+      if (!arrastre) return;
+
+      arrastre.ultimoY = y;
+
+      // No recalcular mientras React no haya pintado el movimiento anterior.
+      if (arrastre.esperandoPintado) {
+        arrastre.recalcularTrasPintado = true;
+        return;
+      }
+
+      const lista = arrastre.listaTrabajo;
+      const indiceActual = lista.findIndex((item) => item.id === arrastre.id);
+      if (indiceActual === -1) {
+        cancelarArrastreExterno(itemsRef.current);
+        return;
+      }
+
+      let nuevoIndice = indiceActual;
+      for (let i = 0; i < lista.length; i += 1) {
+        if (i === indiceActual) continue;
+        const el = filasRef.current.get(lista[i].id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        const centro = rect.top + rect.height / 2;
+        if (i < indiceActual && y < centro) {
+          nuevoIndice = i;
+          break;
+        }
+        if (i > indiceActual && y > centro) {
+          nuevoIndice = i;
+        }
+      }
+
+      if (nuevoIndice !== indiceActual) {
+        const nuevos = moverElemento(lista, indiceActual, nuevoIndice);
+        arrastre.listaTrabajo = nuevos;
+        arrastre.ordenesEnviados.add(firmaOrdenIds(nuevos));
+        arrastre.cambio = true;
+        arrastre.esperandoPintado = true;
+        arrastre.recalcularTrasPintado = false;
+        onReordenarLocalRef.current(nuevos);
+      }
+    },
+    [cancelarArrastreExterno],
+  );
+
+  // Sincronización con `items`:
+  // - Fuera del arrastre, simplemente refleja `items`.
+  // - Durante el arrastre, la lista de trabajo pertenece al arrastre:
+  //   solo se detecta cuándo React pintó el último cambio o si cambió desde afuera.
+  useEffect(() => {
     const arrastre = estadoArrastreRef.current;
-    if (!arrastre) return;
-
-    const lista = itemsRef.current;
-    let nuevoIndice = arrastre.indiceActual;
-    for (let i = 0; i < lista.length; i += 1) {
-      if (i === arrastre.indiceActual) continue;
-      const el = filasRef.current.get(lista[i].id);
-      if (!el) continue;
-      const rect = el.getBoundingClientRect();
-      const centro = rect.top + rect.height / 2;
-      if (i < arrastre.indiceActual && y < centro) {
-        nuevoIndice = i;
-        break;
-      }
-      if (i > arrastre.indiceActual && y > centro) {
-        nuevoIndice = i;
-      }
+    if (!arrastre) {
+      itemsRef.current = items;
+      return;
     }
 
-    if (nuevoIndice !== arrastre.indiceActual) {
-      const nuevos = moverElemento(lista, arrastre.indiceActual, nuevoIndice);
-      itemsRef.current = nuevos;
-      arrastre.indiceActual = nuevoIndice;
-      arrastre.cambio = true;
-      onReordenarLocalRef.current(nuevos);
+    const firmaEntrante = firmaOrdenIds(items);
+    if (!arrastre.ordenesEnviados.has(firmaEntrante)) {
+      cancelarArrastreExterno(items);
+      return;
     }
-  }, []);
+
+    if (firmaEntrante === firmaOrdenIds(arrastre.listaTrabajo)) {
+      arrastre.esperandoPintado = false;
+      if (arrastre.recalcularTrasPintado) {
+        arrastre.recalcularTrasPintado = false;
+        recalcularPosicion(arrastre.ultimoY);
+      }
+    }
+  }, [cancelarArrastreExterno, items, recalcularPosicion]);
 
   const ejecutarAutoScroll = useCallback(() => {
     const arrastre = estadoArrastreRef.current;
@@ -210,7 +270,8 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
   const manejarPointerDown =
     (indice: number) => (evento: ReactPointerEvent<HTMLButtonElement>) => {
       if (evento.button !== 0 && evento.pointerType === 'mouse') return;
-      const item = itemsRef.current[indice];
+      const base = itemsRef.current;
+      const item = base[indice];
       if (!item) return;
 
       evento.preventDefault();
@@ -219,13 +280,17 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
 
       const fila = filasRef.current.get(item.id) ?? evento.currentTarget;
       const pointerId = evento.pointerId;
+      const copiaInicial = [...base];
 
       estadoArrastreRef.current = {
         id: item.id,
-        indiceActual: indice,
         pointerId,
         cambio: false,
-        ordenInicial: [...itemsRef.current],
+        ordenInicial: copiaInicial,
+        listaTrabajo: [...copiaInicial],
+        ordenesEnviados: new Set([firmaOrdenIds(copiaInicial)]),
+        esperandoPintado: false,
+        recalcularTrasPintado: false,
         ultimoY: evento.clientY,
         contenedorScroll: buscarContenedorDesplazable(fila),
       };
@@ -234,7 +299,6 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
       const alMover = (e: PointerEvent) => {
         const arrastre = estadoArrastreRef.current;
         if (!arrastre || e.pointerId !== arrastre.pointerId) return;
-        arrastre.ultimoY = e.clientY;
         recalcularPosicion(e.clientY);
         if (rafAutoScrollRef.current === null && typeof requestAnimationFrame === 'function') {
           rafAutoScrollRef.current = requestAnimationFrame(ejecutarAutoScroll);
@@ -255,12 +319,15 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
           return;
         }
 
+        const listaFinal = arrastre.listaTrabajo;
+        itemsRef.current = listaFinal;
+
         if (arrastre.cambio) {
-          const listaFinal = itemsRef.current;
-          const movido = listaFinal.find((x) => x.id === arrastre.id);
+          const indiceFinal = listaFinal.findIndex((x) => x.id === arrastre.id);
+          const movido = indiceFinal >= 0 ? listaFinal[indiceFinal] : undefined;
           if (movido) {
             onAnunciarRef.current(
-              `${movido.nombre}, posición ${arrastre.indiceActual + 1} de ${listaFinal.length}`,
+              `${movido.nombre}, posición ${indiceFinal + 1} de ${listaFinal.length}`,
             );
           }
           onConfirmarOrdenRef.current(listaFinal.map((x) => x.id));

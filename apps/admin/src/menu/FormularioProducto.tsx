@@ -155,6 +155,11 @@ export function FormularioProducto({
           ...prev,
           precio: 'Ingresa el precio en pesos, sin decimales.',
         }));
+      } else if (analisis.motivo === 'maximo') {
+        setErrores((prev) => ({
+          ...prev,
+          precio: 'El precio máximo es $99.999.999.',
+        }));
       }
       const pos = calcularCursorPrecio(valorAntes, cursorAntes, precioTexto);
       cursorPendienteRef.current = pos;
