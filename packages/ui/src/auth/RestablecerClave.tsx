@@ -1,12 +1,15 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Boton } from '../componentes';
 import { CampoClave } from './CampoClave';
 import { MarcoAcceso } from './MarcoAcceso';
 import {
+  LARGO_MINIMO_CLAVE,
   MENSAJE_CLAVE_RESTABLECIDA,
+  REGLA_CLAVE,
   obtenerCodigoError,
   obtenerMensajeError,
 } from './mensajes';
+import { ErrorSesion } from './tipos';
 
 export interface RestablecerClaveProps {
   tituloApp?: string;
@@ -25,6 +28,7 @@ export function RestablecerClave({
   onIrRecuperar,
   onCompletado,
 }: RestablecerClaveProps) {
+  const idRegla = useId();
   const [claveNueva, setClaveNueva] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -38,6 +42,11 @@ export function RestablecerClave({
 
     if (!claveNueva || !confirmacion) {
       setError('Completa ambos campos de contraseña.');
+      return;
+    }
+
+    if (claveNueva.length < LARGO_MINIMO_CLAVE) {
+      setError(obtenerMensajeError(new ErrorSesion('clave_debil')));
       return;
     }
 
@@ -104,15 +113,21 @@ export function RestablecerClave({
       ) : null}
 
       <form onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-4">
-        <CampoClave
-          etiqueta="Nueva contraseña"
-          name="claveNueva"
-          autoComplete="new-password"
-          value={claveNueva}
-          onChange={(e) => setClaveNueva(e.target.value)}
-          disabled={enviando}
-          required
-        />
+        <div className="space-y-1">
+          <CampoClave
+            etiqueta="Nueva contraseña"
+            name="claveNueva"
+            autoComplete="new-password"
+            aria-describedby={idRegla}
+            value={claveNueva}
+            onChange={(e) => setClaveNueva(e.target.value)}
+            disabled={enviando}
+            required
+          />
+          <p id={idRegla} className="text-xs text-texto-secundario">
+            {REGLA_CLAVE}
+          </p>
+        </div>
 
         <CampoClave
           etiqueta="Repetir nueva contraseña"

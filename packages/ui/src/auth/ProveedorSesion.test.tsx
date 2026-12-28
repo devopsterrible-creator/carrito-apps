@@ -236,4 +236,28 @@ describe('ProveedorSesion y useSesion', () => {
     expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
     expect(window.location.pathname).toBe('/carta');
   });
+
+  it('entrega token, nombre y contraseña nueva al servicio al aceptar una invitación', async () => {
+    const servicio = crearServicioMock();
+    let aceptar!: (token: string, nombre: string, claveNueva: string) => Promise<void>;
+    function Captura() {
+      aceptar = useSesion().aceptarInvitacion;
+      return null;
+    }
+    render(
+      <ProveedorSesion servicio={servicio}>
+        <Captura />
+      </ProveedorSesion>,
+    );
+
+    await act(async () => {
+      await aceptar('enlace', 'Camila Soto', 'clave-de-prueba');
+    });
+    expect(servicio.aceptarInvitacion).toHaveBeenCalledWith(
+      'enlace',
+      'Camila Soto',
+      'clave-de-prueba',
+    );
+  });
 });
+

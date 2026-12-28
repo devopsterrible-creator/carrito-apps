@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ServicioSesion } from '@carrito/ui/auth';
+import { crearServiciosReales } from '@carrito/ui/auth/real';
 import { AplicacionAdmin } from './AplicacionAdmin';
 import './estilos.css';
 
@@ -10,15 +11,16 @@ interface EstadoServicio {
   franjaSuperior: ReactNode;
 }
 
+// En desarrollo se usa el servicio simulado, salvo con VITE_API_REAL=1. En producción siempre el real.
 function ArranqueAdmin() {
-  const [estado, setEstado] = useState<EstadoServicio>(() => ({
-    listo: !import.meta.env.DEV,
-    servicio: null,
-    franjaSuperior: null,
-  }));
+  const [estado, setEstado] = useState<EstadoServicio>(() =>
+    import.meta.env.DEV && import.meta.env.VITE_API_REAL !== '1'
+      ? { listo: false, servicio: null, franjaSuperior: null }
+      : { listo: true, servicio: crearServiciosReales().sesion, franjaSuperior: null },
+  );
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || import.meta.env.VITE_API_REAL === '1') return;
     let activo = true;
     void import('@carrito/ui/auth/simulado').then(({ FranjaSimulado, crearServicioSesionSimulado }) => {
       if (!activo) return;

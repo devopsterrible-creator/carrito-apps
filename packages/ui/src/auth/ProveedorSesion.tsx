@@ -26,7 +26,7 @@ export interface ContextoSesionValor {
   marcarSesionVencida: () => void;
   pedirRecuperacion: (correo: string) => Promise<void>;
   restablecerClave: (token: string, claveNueva: string) => Promise<void>;
-  aceptarInvitacion: (token: string, claveNueva: string) => Promise<void>;
+  aceptarInvitacion: (token: string, nombre: string, claveNueva: string) => Promise<void>;
 }
 
 const ContextoSesion = createContext<ContextoSesionValor | null>(null);
@@ -203,7 +203,8 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
   );
 
   const aceptarInvitacion = useCallback(
-    (token: string, claveNueva: string) => servicio.aceptarInvitacion(token, claveNueva),
+    (token: string, nombre: string, claveNueva: string) =>
+      servicio.aceptarInvitacion(token, nombre, claveNueva),
     [servicio],
   );
 

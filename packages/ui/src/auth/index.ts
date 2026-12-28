@@ -28,6 +28,7 @@ export {
 export { Ingreso, type IngresoProps } from './Ingreso';
 export { MarcoAcceso, type MarcoAccesoProps } from './MarcoAcceso';
 export {
+  LARGO_MINIMO_CLAVE,
   MENSAJE_CLAVE_RESTABLECIDA,
   MENSAJE_RECUPERACION_ENVIADA,
   MENSAJE_SERVICIO_NO_DISPONIBLE,
@@ -36,6 +37,7 @@ export {
   obtenerCodigoError,
   obtenerIniciales,
   obtenerMensajeError,
+  REGLA_CLAVE,
 } from './mensajes';
 export {
   ProveedorSesion,

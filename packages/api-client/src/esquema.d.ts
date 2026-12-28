@@ -21,13 +21,384 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dispositivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vincula este equipo a una caja
+         * @description Deja la sesión del equipo en su propia cookie HttpOnly, distinta de la cookie de la persona.
+         */
+        post: operations["vincularDispositivo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dispositivos/refrescar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrega el token de acceso del equipo y a qué local y caja pertenece
+         * @description Usa la cookie del equipo. Códigos: NO_AUTENTICADO (401, el equipo no está vinculado) y DISPOSITIVO_REVOCADO (401).
+         */
+        post: operations["refrescarDispositivo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dispositivos/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personas activas del local, sin correo */
+        get: operations["personasDelEquipo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pin/verificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambia un PIN correcto por un token para una sola acción
+         * @description Códigos: PIN_INCORRECTO (422), SIN_PERMISO (403, la persona no puede hacer esa acción), PIN_BLOQUEADO (429, con bloqueadoHasta) y DISPOSITIVO_REVOCADO (401).
+         */
+        post: operations["verificarPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cajas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cajas activas del negocio, para vincular un equipo */
+        get: operations["cajas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingreso con correo y contraseña
+         * @description Al entrar deja el refresco en una cookie HttpOnly. Códigos: CREDENCIALES_INVALIDAS (401, igual si el correo no existe) y DEMASIADAS_PETICIONES (429).
+         */
+        post: operations["ingresar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/segundo-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completa el ingreso de Plataforma, o el alta de su segundo factor
+         * @description Códigos: CODIGO_INVALIDO (422), DESAFIO_VENCIDO (401, se vuelve a ingresar) y DEMASIADAS_PETICIONES (429).
+         */
+        post: operations["verificarSegundoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refrescar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrega un token de acceso nuevo y rota el refresco
+         * @description Usa la cookie de refresco. Sin una sesión vigente responde 401 NO_AUTENTICADO.
+         */
+        post: operations["refrescarSesion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/salir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra la sesión y borra la cookie de refresco
+         * @description Responde 204 aunque la sesión ya no exista.
+         */
+        post: operations["salir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recuperar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envía el enlace para cambiar la contraseña
+         * @description Responde 204 exista o no el correo. Código: DEMASIADAS_PETICIONES (429).
+         */
+        post: operations["pedirRecuperacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/restablecer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambia la contraseña con el enlace del correo y cierra las demás sesiones
+         * @description Códigos: ENLACE_INVALIDO (422, venció o ya se usó) y CLAVE_DEBIL (422).
+         */
+        post: operations["restablecerClave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitaciones/aceptar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activa la cuenta invitada con su nombre y su contraseña
+         * @description Códigos: ENLACE_INVALIDO (422, venció o ya se usó) y CLAVE_DEBIL (422).
+         */
+        post: operations["aceptarInvitacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        AccionSensible: "abrir_caja" | "cobrar" | "anular" | "mover_plata" | "cerrar_caja";
+        CajaDelLocal: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            nombreLocal: string;
+        };
+        /** @enum {string} */
+        CanalPedido: "qr" | "vitrina";
+        ClaveNueva: {
+            /** @description Token del enlace del correo */
+            token: string;
+            /** @description Mínimo 10 caracteres */
+            clave: string;
+        };
+        CodigoSegundoFactor: {
+            desafio: string;
+            /** @description 6 dígitos de la aplicación autenticadora */
+            codigo: string;
+        };
+        Dispositivo: {
+            /** Format: uuid */
+            id: string;
+            nombreLocal: string;
+            nombreCaja: string;
+        };
+        /** @enum {string} */
+        EstadoPago: "aprobado" | "rechazado" | "devuelto";
+        /** @enum {string} */
+        EstadoPedido: "ESPERANDO_PAGO" | "EN_COCINA" | "LISTO" | "ENTREGADO" | "ANULADO" | "EXPIRADO";
+        Ingreso: {
+            correo: string;
+            clave: string;
+        };
+        InvitacionAceptada: {
+            /** @description Token del enlace del correo */
+            token: string;
+            /** @description Nombre de la persona, como lo verá su equipo */
+            nombre: string;
+            /** @description Mínimo 10 caracteres */
+            clave: string;
+        };
+        /** @enum {string} */
+        MedioPago: "efectivo" | "tarjeta_caja" | "en_linea";
+        NuevoDispositivo: {
+            /** Format: uuid */
+            cajaId: string;
+        };
+        PaginaOfCajaDelLocal: {
+            elementos: components["schemas"]["CajaDelLocal"][];
+            siguiente: null | string;
+        };
+        PaginaOfPersonaEquipo: {
+            elementos: components["schemas"]["PersonaEquipo"][];
+            siguiente: null | string;
+        };
+        PedidoRecuperacion: {
+            correo: string;
+        };
+        Perfil: {
+            nombre: string;
+            esPlataforma: boolean;
+            roles: components["schemas"]["RolNegocio"][];
+            /** @description Nulo en las cuentas de Plataforma */
+            nombreNegocio?: null | string;
+        };
+        PersonaEquipo: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+        };
+        PinIngresado: {
+            /** Format: uuid */
+            personaId: string;
+            /** @description 4 dígitos */
+            pin: string;
+            accion: components["schemas"]["AccionSensible"];
+        };
+        PinVerificado: {
+            /** @description Sirve una vez, solo para esa persona, ese local y esa acción */
+            tokenAccion: string;
+            /** Format: date-time */
+            venceEn: string;
+        };
+        Problema: {
+            type: string;
+            title: string;
+            /** Format: int32 */
+            status: number;
+            codigo: string;
+            correlacionId: string;
+            detail?: null | string;
+            instance?: null | string;
+        };
+        ProblemaPinBloqueado: {
+            type: string;
+            title: string;
+            /** Format: int32 */
+            status: number;
+            codigo: string;
+            correlacionId: string;
+            /** Format: date-time */
+            bloqueadoHasta: string;
+        };
+        ResultadoIngreso: components["schemas"]["ResultadoIngresoIngresoCompleto"] | components["schemas"]["ResultadoIngresoIngresoConSegundoFactor"] | components["schemas"]["ResultadoIngresoIngresoConAltaSegundoFactor"];
+        ResultadoIngresoIngresoCompleto: {
+            /** @enum {string} */
+            tipo: "sesion";
+            sesion: components["schemas"]["Sesion"];
+        };
+        ResultadoIngresoIngresoConAltaSegundoFactor: {
+            /** @enum {string} */
+            tipo: "alta_segundo_factor";
+            desafio: string;
+            /** @description Dirección otpauth:// para dibujar el código QR en la app */
+            uriOtp: string;
+        };
+        ResultadoIngresoIngresoConSegundoFactor: {
+            /** @enum {string} */
+            tipo: "segundo_factor";
+            desafio: string;
+        };
+        /** @enum {string} */
+        RolNegocio: "administracion" | "caja" | "cocina" | "despacho";
         Salud: {
             estado: string;
             version: string;
+        };
+        Sesion: {
+            tokenAcceso: string;
+            /** Format: date-time */
+            venceEn: string;
+            perfil: components["schemas"]["Perfil"];
+        };
+        SesionDispositivo: {
+            tokenAcceso: string;
+            /** Format: date-time */
+            venceEn: string;
+            dispositivo: components["schemas"]["Dispositivo"];
         };
     };
     responses: never;
@@ -54,6 +425,399 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Salud"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    vincularDispositivo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoDispositivo"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SesionDispositivo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    refrescarDispositivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SesionDispositivo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    personasDelEquipo: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfPersonaEquipo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificarPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinIngresado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinVerificado"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaPinBloqueado"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cajas: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfCajaDelLocal"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ingresar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ingreso"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoIngreso"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificarSegundoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodigoSegundoFactor"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sesion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    refrescarSesion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sesion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    salir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    pedirRecuperacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoRecuperacion"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    restablecerClave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaveNueva"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    aceptarInvitacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitacionAceptada"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };

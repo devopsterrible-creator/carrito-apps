@@ -1,5 +1,3 @@
-// Formas provisorias hasta cerrar el contrato de BE-H06.
-
 export type AccionSensible =
   | 'abrir_caja'
   | 'cobrar'
