@@ -56,9 +56,7 @@ export function sugerirSlugLocal(nombreLocal: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export function validarCorreo(correo: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim());
-}
+export { validarCorreo } from '@carrito/ui';
 
 const formateadorFechaChile = new Intl.DateTimeFormat('es-CL', {
   timeZone: 'America/Santiago',

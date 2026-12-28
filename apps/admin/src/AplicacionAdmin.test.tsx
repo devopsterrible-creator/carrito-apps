@@ -92,4 +92,127 @@ describe('AplicacionAdmin', () => {
     render(<AplicacionAdmin servicio={null} />);
     expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
   });
+
+  it('busca en las páginas al entrar directo a /personal/ID y avisa si no existe', async () => {
+    const { crearServicioPersonalSimulado } = await import('./personal/simulado');
+    const servicioPersonal = crearServicioPersonalSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    // persona-12 está en la segunda página
+    window.history.replaceState(null, '', '/personal/persona-12');
+    const { unmount } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioPersonal={servicioPersonal} />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Editar a Javiera' })).toBeTruthy();
+    });
+    unmount();
+
+    // ID inexistente
+    window.history.replaceState(null, '', '/personal/no-existe');
+    render(
+      <AplicacionAdmin servicio={servicioSesion} servicioPersonal={servicioPersonal} />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos a esta persona' }),
+      ).toBeTruthy();
+    });
+  });
+
+  it('crea una persona con correo desde /personal/nuevo y vuelve a la lista con el aviso', async () => {
+    const { crearServicioPersonalSimulado } = await import('./personal/simulado');
+    const servicioPersonal = crearServicioPersonalSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/personal');
+    render(
+      <AplicacionAdmin servicio={servicioSesion} servicioPersonal={servicioPersonal} />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Agregar persona' })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar persona' }));
+    expect(window.location.pathname).toBe('/personal/nuevo');
+
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Martín Demo' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Despacho' }));
+    fireEvent.change(screen.getByLabelText('Correo (opcional)'), {
+      target: { value: 'martin@ejemplo.cl' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar persona' }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/personal');
+      expect(screen.getByRole('status').textContent).toBe(
+        'Agregamos a Martín Demo. Enviamos la invitación a martin@ejemplo.cl.',
+      );
+    });
+  });
+
+  it('muestra "El servicio no está disponible por ahora." en Personal sin servicioPersonal', async () => {
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/personal');
+    render(<AplicacionAdmin servicio={servicioSesion} servicioPersonal={null} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Personal' })).toBeTruthy();
+      expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
+    });
+  });
 });

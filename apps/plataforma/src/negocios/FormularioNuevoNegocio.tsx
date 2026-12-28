@@ -234,7 +234,7 @@ export function FormularioNuevoNegocio({
         ) : null}
 
         <form onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
-          <fieldset className="border-0 p-0 m-0">
+          <fieldset className="border-0 p-0">
             <legend className="text-base font-semibold text-texto mb-4">Negocio</legend>
             <div className="space-y-4">
               <CampoTexto
