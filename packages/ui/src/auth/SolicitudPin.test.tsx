@@ -1,8 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CLAVE_ULTIMA_PERSONA,
+  ErrorPin,
   SolicitudPin,
+  usePin,
+  type AccionSensible,
   type ServicioDispositivo,
 } from './index';
 import { crearServicioDispositivoSimulado } from './simulado';
@@ -245,5 +248,150 @@ describe('SolicitudPin y TecladoPin', () => {
     onResultado.mockClear();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onResultado).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('SolicitudPin: reintento inmediato y respuestas atrasadas', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  /**
+   * Observa el DOM y, en el instante exacto en que aparecen la alerta de error y
+   * "0 de 4 dígitos ingresados", ejecuta `marcar`. Un MutationObserver corre como
+   * microtarea justo después de pintar, antes de los efectos pasivos de React.
+   * No se usa fireEvent ni act() porque ocultarían la ventana del error.
+   */
+  function alAparecerErrorYTecladoLimpio(marcar: () => void): () => void {
+    let disparado = false;
+    const observador = new MutationObserver(() => {
+      if (disparado) return;
+      const hayAlerta = document.querySelector('[role="alert"]') !== null;
+      const hayLimpio = Array.from(document.querySelectorAll('[role="status"]')).some(
+        (el) => el.textContent === '0 de 4 dígitos ingresados',
+      );
+      if (hayAlerta && hayLimpio) {
+        disparado = true;
+        observador.disconnect();
+        marcar();
+      }
+    });
+    observador.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => observador.disconnect();
+  }
+
+  function boton(nombre: string): HTMLButtonElement {
+    const encontrado = Array.from(document.querySelectorAll('button')).find(
+      (el) => el.textContent === nombre,
+    );
+    if (!encontrado) throw new Error(`No se encontró el botón ${nombre}`);
+    return encontrado;
+  }
+
+  function servicioConUnErrorYLuegoPendiente() {
+    const verificarPin = vi
+      .fn<ServicioDispositivo['verificarPin']>()
+      .mockRejectedValueOnce(new ErrorPin('pin_incorrecto'))
+      .mockImplementation(() => new Promise(() => {}));
+    return { servicio: crearServicioStub({ verificarPin }), verificarPin };
+  }
+
+  it('con toque: los dígitos marcados justo tras un PIN incorrecto no se pierden', async () => {
+    const { servicio, verificarPin } = servicioConUnErrorYLuegoPendiente();
+    render(
+      <SolicitudPin abierto accion="cobrar" servicioDispositivo={servicio} onResultado={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Camila' }));
+
+    const detener = alAparecerErrorYTecladoLimpio(() => {
+      for (const d of '5678') boton(d).click();
+    });
+
+    for (const d of '9999') fireEvent.click(screen.getByRole('button', { name: d }));
+
+    await waitFor(() => {
+      expect(verificarPin).toHaveBeenCalledTimes(2);
+    });
+    detener();
+  });
+
+  it('con teclado físico: los dígitos marcados justo tras un PIN incorrecto no se pierden', async () => {
+    const { servicio, verificarPin } = servicioConUnErrorYLuegoPendiente();
+    render(
+      <SolicitudPin abierto accion="cobrar" servicioDispositivo={servicio} onResultado={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Camila' }));
+
+    const detener = alAparecerErrorYTecladoLimpio(() => {
+      for (const key of '5678') window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    });
+
+    for (const d of '9999') fireEvent.click(screen.getByRole('button', { name: d }));
+
+    await waitFor(() => {
+      expect(verificarPin).toHaveBeenCalledTimes(2);
+    });
+    detener();
+  });
+
+  it('usePin: la respuesta atrasada de un pedido cancelado no resuelve el pedido siguiente', async () => {
+    let resolverPrimera!: (valor: { tokenAccion: string; venceEn: string }) => void;
+    const verificarPin = vi
+      .fn<ServicioDispositivo['verificarPin']>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolverPrimera = resolve;
+          }),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    const servicio = crearServicioStub({ verificarPin });
+
+    let pedirPin!: (accion: AccionSensible) => Promise<string | null>;
+    function Arnes() {
+      const resultado = usePin({ servicioDispositivo: servicio });
+      pedirPin = resultado.pedirPin;
+      return <>{resultado.dialogoPin}</>;
+    }
+    render(<Arnes />);
+
+    let primero!: Promise<string | null>;
+    act(() => {
+      primero = pedirPin('cobrar');
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Camila' }));
+    for (const d of '1234') fireEvent.click(screen.getByRole('button', { name: d }));
+    expect(verificarPin).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(await primero).toBeNull();
+
+    let segundoResuelto = false;
+    let segundoValor: string | null | undefined;
+    act(() => {
+      void pedirPin('anular').then((valor) => {
+        segundoResuelto = true;
+        segundoValor = valor;
+      });
+    });
+    expect(await screen.findByRole('heading', { name: 'Tu PIN para anular' })).toBeTruthy();
+
+    await act(async () => {
+      resolverPrimera({
+        tokenAccion: 'token-de-la-primera-verificacion',
+        venceEn: new Date(Date.now() + 120_000).toISOString(),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(segundoResuelto).toBe(false);
+    expect(segundoValor).toBeUndefined();
+    expect(screen.getByRole('heading', { name: 'Tu PIN para anular' })).toBeTruthy();
   });
 });

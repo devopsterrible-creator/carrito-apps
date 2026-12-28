@@ -1,5 +1,5 @@
 import { Delete } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 const LARGO_PIN = 4;
 const FILAS_TECLADO: readonly (readonly string[])[] = [
@@ -29,7 +29,7 @@ export function TecladoPin({
   const digitosRef = useRef(digitos);
   const bloqueoEnvioRef = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     digitosRef.current = digitos;
     if (digitos.length < LARGO_PIN) {
       bloqueoEnvioRef.current = false;
@@ -59,7 +59,7 @@ export function TecladoPin({
     onCambiarDigitos(siguiente);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!capturarTeclado) return;
 
     const alPresionar = (evento: KeyboardEvent) => {

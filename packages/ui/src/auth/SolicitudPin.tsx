@@ -60,6 +60,7 @@ export function SolicitudPin({
   const dialogoRef = useRef<HTMLDivElement | null>(null);
   const elementoPrevioRef = useRef<HTMLElement | null>(null);
   const verificandoRef = useRef(false);
+  const intentoRef = useRef(0);
 
   const [cargandoPersonas, setCargandoPersonas] = useState(false);
   const [errorPersonas, setErrorPersonas] = useState<string | null>(null);
@@ -77,6 +78,7 @@ export function SolicitudPin({
   }, []);
 
   const cancelar = useCallback(() => {
+    intentoRef.current += 1;
     limpiarPin();
     verificandoRef.current = false;
     setVerificando(false);
@@ -108,6 +110,12 @@ export function SolicitudPin({
       setCargandoPersonas(false);
     }
   }, [limpiarPin, onDispositivoRevocado, onResultado, servicioDispositivo]);
+
+  useEffect(() => {
+    return () => {
+      intentoRef.current += 1;
+    };
+  }, [abierto, accion]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -185,6 +193,9 @@ export function SolicitudPin({
   };
 
   const cambiarPersona = () => {
+    intentoRef.current += 1;
+    verificandoRef.current = false;
+    setVerificando(false);
     limpiarPin();
     setErrorPin(null);
     setBloqueado(false);
@@ -194,6 +205,7 @@ export function SolicitudPin({
   const verificar = async (pinIngresado: string) => {
     if (!personaSeleccionada || verificandoRef.current) return;
 
+    const intento = ++intentoRef.current;
     verificandoRef.current = true;
     setVerificando(true);
     setErrorPin(null);
@@ -204,10 +216,12 @@ export function SolicitudPin({
         pinIngresado,
         accion,
       );
+      if (intento !== intentoRef.current) return;
       guardarUltimaPersonaId(personaSeleccionada.id);
       limpiarPin();
       onResultado(resultado.tokenAccion);
     } catch (error: unknown) {
+      if (intento !== intentoRef.current) return;
       limpiarPin();
       if (error instanceof ErrorPin && error.codigo === 'dispositivo_revocado') {
         onResultado(null);
@@ -219,8 +233,10 @@ export function SolicitudPin({
       }
       setErrorPin(obtenerMensajeErrorPin(error));
     } finally {
-      verificandoRef.current = false;
-      setVerificando(false);
+      if (intento === intentoRef.current) {
+        verificandoRef.current = false;
+        setVerificando(false);
+      }
     }
   };
 
