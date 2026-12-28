@@ -88,4 +88,95 @@ describe('AplicacionPlataforma', () => {
     });
     expect(screen.queryByRole('heading', { level: 1, name: /aceptar invitación/i })).toBeNull();
   });
+
+  it('muestra "El servicio no está disponible por ahora." en Altas si no hay servicioNegocios', async () => {
+    const servicio: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-plat',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Operador DAGN',
+          esPlataforma: true,
+          roles: ['plataforma'],
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    render(<AplicacionPlataforma servicio={servicio} servicioNegocios={null} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Altas' })).toBeTruthy();
+      expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
+    });
+  });
+
+  it('navega de /altas a /altas/nuevo, vuelve con Cancelar y crea negocio mostrando el aviso', async () => {
+    const { crearServicioNegociosSimulado } = await import('./negocios/simulado');
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-plat',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Operador DAGN',
+          esPlataforma: true,
+          roles: ['plataforma'],
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+    const servicioNegocios = crearServicioNegociosSimulado({ demoraMs: 0 });
+
+    render(
+      <AplicacionPlataforma
+        servicio={servicioSesion}
+        servicioNegocios={servicioNegocios}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Nuevo negocio' })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo negocio' }));
+    expect(window.location.pathname).toBe('/altas/nuevo');
+    expect(screen.getByRole('heading', { level: 1, name: 'Nuevo negocio' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(window.location.pathname).toBe('/altas');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo negocio' }));
+    fireEvent.change(screen.getByLabelText('RUT'), { target: { value: '76.086.428-5' } });
+    fireEvent.change(screen.getByLabelText('Razón social'), {
+      target: { value: 'Nueva Empresa Demo SpA' },
+    });
+    fireEvent.change(screen.getByLabelText('Nombre de fantasía'), {
+      target: { value: 'Nuevo Local Demo' },
+    });
+    fireEvent.change(screen.getByLabelText('Nombre del local'), {
+      target: { value: 'Sucursal Norte' },
+    });
+    fireEvent.change(screen.getByLabelText('Correo del administrador'), {
+      target: { value: 'dueno-nuevo@ejemplo.cl' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear negocio' }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/altas');
+      expect(screen.getByRole('status').textContent).toBe(
+        'Negocio creado con su local y Caja 1. Enviamos la invitación a dueno-nuevo@ejemplo.cl.',
+      );
+      expect(screen.getAllByText('Nuevo Local Demo').length).toBeGreaterThan(0);
+    });
+  });
 });

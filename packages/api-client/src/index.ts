@@ -1,7 +1,7 @@
 import createClient, { type Client } from 'openapi-fetch';
-import type { paths } from './esquema';
+import type { components, paths } from './esquema';
 
-export type { paths };
+export type { components, paths };
 /** Tipo del cliente, para poder inyectar uno propio (por ejemplo, en pruebas). */
 export type ClienteApi = Client<paths>;
 
