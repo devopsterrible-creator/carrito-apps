@@ -3,8 +3,10 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ErrorSesion,
+  MENSAJE_SESION_VENCIDA,
   ProveedorSesion,
   useSesion,
+  type ContextoSesionValor,
   type ServicioSesion,
   type Sesion,
 } from './index';
@@ -258,6 +260,258 @@ describe('ProveedorSesion y useSesion', () => {
       'Camila Soto',
       'clave-de-prueba',
     );
+  });
+});
+
+describe('ProveedorSesion: refrescos atrasados y fallas del servidor', () => {
+  let contexto!: ContextoSesionValor;
+
+  function Captura() {
+    contexto = useSesion();
+    return <p data-testid="estado">{contexto.estado}</p>;
+  }
+
+  function sesionDe(nombre: string): Sesion {
+    const base = crearSesionPrueba(`tok-${nombre}`, 600);
+    return { ...base, perfil: { ...base.perfil, nombre } };
+  }
+
+  function diferido<T>() {
+    let resolver!: (valor: T) => void;
+    const promesa = new Promise<T>((resolve) => {
+      resolver = resolve;
+    });
+    return { promesa, resolver };
+  }
+
+  async function montarAutenticado(servicio: ServicioSesion) {
+    render(
+      <ProveedorSesion servicio={servicio}>
+        <Captura />
+      </ProveedorSesion>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('estado').textContent).toBe('autenticado');
+    });
+  }
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('salir() con un refresco en curso: la respuesta atrasada no vuelve a autenticar', async () => {
+    const atrasado = diferido<Sesion | null>();
+    const servicio = crearServicioMock({
+      refrescar: vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionDe('Ana'))
+        .mockReturnValueOnce(atrasado.promesa),
+    });
+    await montarAutenticado(servicio);
+
+    let refresco!: Promise<Sesion | null>;
+    act(() => {
+      refresco = contexto.refrescar();
+    });
+    await act(async () => {
+      await contexto.salir();
+    });
+    expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
+
+    await act(async () => {
+      atrasado.resolver(sesionDe('Vieja'));
+      await refresco;
+    });
+
+    expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
+    expect(contexto.sesion).toBeNull();
+    expect(await refresco).toBeNull();
+  });
+
+  it('marcarSesionVencida() con un refresco en curso: la respuesta atrasada no cambia el estado', async () => {
+    const atrasado = diferido<Sesion | null>();
+    const servicio = crearServicioMock({
+      refrescar: vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionDe('Ana'))
+        .mockReturnValueOnce(atrasado.promesa),
+    });
+    await montarAutenticado(servicio);
+
+    let refresco!: Promise<Sesion | null>;
+    act(() => {
+      refresco = contexto.refrescar();
+    });
+    act(() => {
+      contexto.marcarSesionVencida();
+    });
+    expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
+
+    await act(async () => {
+      atrasado.resolver(sesionDe('Vieja'));
+      await refresco;
+    });
+
+    expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
+    expect(contexto.sesion).toBeNull();
+    expect(contexto.avisoIngreso).toBe(MENSAJE_SESION_VENCIDA);
+  });
+
+  it('un ingreso posterior no es pisado por el refresco viejo', async () => {
+    const atrasado = diferido<Sesion | null>();
+    const servicio = crearServicioMock({
+      refrescar: vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionDe('Ana'))
+        .mockReturnValueOnce(atrasado.promesa),
+      ingresar: vi.fn(async () => ({ tipo: 'sesion' as const, sesion: sesionDe('Nueva') })),
+    });
+    await montarAutenticado(servicio);
+
+    let refresco!: Promise<Sesion | null>;
+    act(() => {
+      refresco = contexto.refrescar();
+    });
+    await act(async () => {
+      await contexto.salir();
+    });
+    await act(async () => {
+      await contexto.ingresar('dueno@ejemplo.cl', 'prueba123');
+    });
+    expect(contexto.sesion?.perfil.nombre).toBe('Nueva');
+
+    await act(async () => {
+      atrasado.resolver(sesionDe('Vieja'));
+      await refresco;
+    });
+
+    expect(screen.getByTestId('estado').textContent).toBe('autenticado');
+    expect(contexto.sesion?.perfil.nombre).toBe('Nueva');
+  });
+
+  it('un ingreso sin salir antes tampoco es pisado por el refresco viejo', async () => {
+    const atrasado = diferido<Sesion | null>();
+    const servicio = crearServicioMock({
+      refrescar: vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionDe('Ana'))
+        .mockReturnValueOnce(atrasado.promesa),
+      ingresar: vi.fn(async () => ({ tipo: 'sesion' as const, sesion: sesionDe('Nueva') })),
+    });
+    await montarAutenticado(servicio);
+
+    let refresco!: Promise<Sesion | null>;
+    act(() => {
+      refresco = contexto.refrescar();
+    });
+    await act(async () => {
+      await contexto.ingresar('dueno@ejemplo.cl', 'prueba123');
+    });
+
+    await act(async () => {
+      atrasado.resolver(sesionDe('Vieja'));
+      await refresco;
+    });
+
+    expect(contexto.sesion?.perfil.nombre).toBe('Nueva');
+  });
+
+  it('un refresco pedido después de salir no recibe la promesa del refresco viejo', async () => {
+    const atrasado = diferido<Sesion | null>();
+    const refrescar = vi
+      .fn<ServicioSesion['refrescar']>()
+      .mockResolvedValueOnce(sesionDe('Ana'))
+      .mockReturnValueOnce(atrasado.promesa)
+      .mockResolvedValueOnce(sesionDe('Refrescada'));
+    const servicio = crearServicioMock({ refrescar });
+    await montarAutenticado(servicio);
+
+    let viejo!: Promise<Sesion | null>;
+    act(() => {
+      viejo = contexto.refrescar();
+    });
+    await act(async () => {
+      await contexto.salir();
+    });
+
+    let nuevo!: Promise<Sesion | null>;
+    await act(async () => {
+      nuevo = contexto.refrescar();
+      // Si recibiera la promesa vieja (pendiente) nunca terminaría: se espera un tiempo acotado.
+      await Promise.race([nuevo, new Promise((resolve) => setTimeout(resolve, 50))]);
+    });
+    expect(refrescar).toHaveBeenCalledTimes(3);
+    expect(nuevo).not.toBe(viejo);
+    expect(contexto.sesion?.perfil.nombre).toBe('Refrescada');
+
+    await act(async () => {
+      atrasado.resolver(sesionDe('Vieja'));
+      await viejo;
+    });
+    expect(contexto.sesion?.perfil.nombre).toBe('Refrescada');
+    expect(screen.getByTestId('estado').textContent).toBe('autenticado');
+  });
+
+  it('una falla desconocida del servidor con sesión la conserva, avisa y permite reintentar', async () => {
+    const servicio = crearServicioMock({
+      refrescar: vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionDe('Ana'))
+        .mockRejectedValueOnce(new ErrorSesion('desconocido'))
+        .mockResolvedValueOnce(sesionDe('Ana')),
+    });
+    await montarAutenticado(servicio);
+
+    await act(async () => {
+      await contexto.refrescar();
+    });
+
+    expect(screen.getByTestId('estado').textContent).toBe('autenticado');
+    expect(contexto.sesion?.perfil.nombre).toBe('Ana');
+    expect(contexto.errorConexion).toMatch(/renovar tu sesión/i);
+
+    await act(async () => {
+      await contexto.refrescar();
+    });
+    expect(contexto.errorConexion).toBeNull();
+    expect(screen.getByTestId('estado').textContent).toBe('autenticado');
+  });
+
+  it('una falla desconocida sin sesión previa lleva al ingreso', async () => {
+    const servicio = crearServicioMock({
+      refrescar: vi.fn<ServicioSesion['refrescar']>().mockRejectedValue(new ErrorSesion('desconocido')),
+    });
+    render(
+      <ProveedorSesion servicio={servicio}>
+        <Captura />
+      </ProveedorSesion>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
+    });
+    expect(contexto.errorConexion).toBeNull();
+  });
+
+  it('si refrescar() devuelve null con sesión, la sesión se cierra', async () => {
+    const servicio = crearServicioMock({
+      refrescar: vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionDe('Ana'))
+        .mockResolvedValueOnce(null),
+    });
+    await montarAutenticado(servicio);
+
+    await act(async () => {
+      await contexto.refrescar();
+    });
+
+    expect(screen.getByTestId('estado').textContent).toBe('sin_sesion');
+    expect(contexto.sesion).toBeNull();
   });
 });
 

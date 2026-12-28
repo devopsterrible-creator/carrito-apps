@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ErrorSesion,
@@ -135,4 +135,43 @@ describe('FlujoAcceso con el contrato real', () => {
       expect(navegar).toHaveBeenCalledWith('/', { reemplazar: true });
     });
   });
+
+  it('si el servidor falla al renovar, la sesión sigue abierta con un aviso y Reintentar', async () => {
+    vi.useFakeTimers();
+    try {
+      const sesionCorta: Sesion = {
+        ...crearSesion(),
+        venceEn: new Date(Date.now() + 10_000).toISOString(),
+      };
+      const refrescar = vi
+        .fn<ServicioSesion['refrescar']>()
+        .mockResolvedValueOnce(sesionCorta)
+        .mockRejectedValueOnce(new ErrorSesion('desconocido'))
+        .mockResolvedValueOnce(crearSesion());
+      montar(crearServicio({ refrescar }));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText('Contenido protegido')).toBeTruthy();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9_000);
+      });
+      expect(refrescar).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('Contenido protegido')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toMatch(/renovar tu sesión/i);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(refrescar).toHaveBeenCalledTimes(3);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('Contenido protegido')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
+

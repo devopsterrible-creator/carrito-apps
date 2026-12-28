@@ -5,7 +5,9 @@ import { ErrorPin } from '../dispositivo';
 import { ErrorSesion } from '../tipos';
 import { crearServiciosReales, type GestorBloqueos } from './index';
 
-type Respuesta = { estado: number; cuerpo?: unknown; texto?: string } | 'red';
+type Respuesta =
+  | { estado: number; cuerpo?: unknown; texto?: string; despuesDe?: Promise<unknown> }
+  | 'red';
 
 interface Llamada {
   metodo: string;
@@ -89,6 +91,9 @@ function crearServidor() {
     }
     if (respuesta === 'red') {
       throw new TypeError('Failed to fetch');
+    }
+    if (respuesta.despuesDe) {
+      await respuesta.despuesDe;
     }
     if (respuesta.texto !== undefined) {
       return new Response(respuesta.texto, {
@@ -808,6 +813,107 @@ describe('servicio real: refresco entre pestañas', () => {
     expect((await conBloqueos.sesion.refrescar())?.tokenAcceso).toBe('tok-2');
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0][0]).toMatch(/cuenta/);
+  });
+});
+
+describe('servicio real: un refresco atrasado no reabre la sesión', () => {
+  function liberable() {
+    let liberar!: () => void;
+    const espera = new Promise<void>((resolve) => {
+      liberar = resolve;
+    });
+    return { espera, liberar };
+  }
+
+  async function esperarPeticiones(servidor: ReturnType<typeof crearServidor>, clave: string, n: number) {
+    await vi.waitFor(() => {
+      expect(servidor.de(clave)).toHaveLength(n);
+    });
+  }
+
+  async function conCuentaIniciada() {
+    const entorno = crearEntorno();
+    entorno.servidor.programar(LOGIN, {
+      estado: 200,
+      cuerpo: { tipo: 'sesion', sesion: sesionJson('tok-login') },
+    });
+    await entorno.servicios.sesion.ingresar('dueno@ejemplo.cl', 'x');
+    return entorno;
+  }
+
+  it('tras salir(), la respuesta atrasada no deja el token en memoria', async () => {
+    const { servidor, servicios } = await conCuentaIniciada();
+    const { espera, liberar } = liberable();
+    servidor.programar(REFRESCAR_CUENTA, {
+      estado: 200,
+      cuerpo: sesionJson('tok-atrasado'),
+      despuesDe: espera,
+    });
+    servidor.programar(SALIR, { estado: 204 });
+
+    const refresco = servicios.sesion.refrescar();
+    await esperarPeticiones(servidor, REFRESCAR_CUENTA, 1);
+    await servicios.sesion.salir();
+    liberar();
+    expect(await refresco).toBeNull();
+
+    // Sin token en memoria, listar cajas intenta refrescar y nunca usa el token atrasado.
+    servidor.programar(REFRESCAR_CUENTA, problema(401, 'NO_AUTENTICADO'));
+    expect(await resultadoDe(servicios.dispositivo.listarCajas())).toBe('ErrorPin:desconocido');
+    expect(servidor.de(CAJAS)).toHaveLength(0);
+  });
+
+  it('un ingreso posterior no es pisado por el refresco viejo', async () => {
+    const { servidor, servicios } = await conCuentaIniciada();
+    const { espera, liberar } = liberable();
+    servidor.programar(REFRESCAR_CUENTA, {
+      estado: 200,
+      cuerpo: sesionJson('tok-atrasado'),
+      despuesDe: espera,
+    });
+    servidor.programar(LOGIN, {
+      estado: 200,
+      cuerpo: { tipo: 'sesion', sesion: sesionJson('tok-nuevo-login') },
+    });
+    servidor.programar(CAJAS, { estado: 200, cuerpo: { elementos: [], siguiente: null } });
+
+    const refresco = servicios.sesion.refrescar();
+    await esperarPeticiones(servidor, REFRESCAR_CUENTA, 1);
+    await servicios.sesion.ingresar('dueno@ejemplo.cl', 'x');
+    liberar();
+    await refresco;
+
+    await servicios.dispositivo.listarCajas();
+    expect(servidor.de(CAJAS)[0].autorizacion).toBe('Bearer tok-nuevo-login');
+  });
+
+  it('un refresco pedido después de salir no comparte la petición vieja ni es pisado por ella', async () => {
+    const { servidor, servicios } = await conCuentaIniciada();
+    const { espera, liberar } = liberable();
+    servidor.programar(
+      REFRESCAR_CUENTA,
+      { estado: 200, cuerpo: sesionJson('tok-atrasado'), despuesDe: espera },
+      { estado: 200, cuerpo: sesionJson('tok-posterior') },
+    );
+    servidor.programar(SALIR, { estado: 204 });
+    servidor.programar(CAJAS, { estado: 200, cuerpo: { elementos: [], siguiente: null } });
+
+    const viejo = servicios.sesion.refrescar();
+    await esperarPeticiones(servidor, REFRESCAR_CUENTA, 1);
+    await servicios.sesion.salir();
+
+    // Si compartiera la petición vieja (retenida) nunca terminaría: se espera un tiempo acotado.
+    const posterior = await Promise.race([
+      servicios.sesion.refrescar(),
+      new Promise<'sin respuesta'>((resolve) => setTimeout(() => resolve('sin respuesta'), 50)),
+    ]);
+    expect(posterior).toMatchObject({ tokenAcceso: 'tok-posterior' });
+    expect(servidor.de(REFRESCAR_CUENTA)).toHaveLength(2);
+
+    liberar();
+    await viejo;
+    await servicios.dispositivo.listarCajas();
+    expect(servidor.de(CAJAS)[0].autorizacion).toBe('Bearer tok-posterior');
   });
 });
 

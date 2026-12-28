@@ -211,34 +211,39 @@ export function crearServiciosReales(opciones: OpcionesServiciosReales = {}): Se
   let generacionCuenta = 0;
   let intentoVinculacion: { cajaId: string; clave: string } | null = null;
 
-  /** Un solo refresco a la vez por pestaña y, entre pestañas, por turnos. */
-  function crearRefrescador<T>(
-    nombreBloqueo: string,
-    ejecutar: () => Promise<T>,
-  ): () => Promise<T> {
+  /**
+   * Un solo refresco a la vez por pestaña y, entre pestañas, por turnos.
+   * `olvidar` suelta el refresco en curso para que el siguiente pedido no lo comparta.
+   */
+  function crearRefrescador<T>(nombreBloqueo: string, ejecutar: () => Promise<T>) {
     let enVuelo: Promise<T> | null = null;
-    return () => {
-      if (enVuelo) return enVuelo;
-      const bloqueos = obtenerBloqueos();
-      const promesa = (bloqueos ? bloqueos.request(nombreBloqueo, ejecutar) : ejecutar()).finally(
-        () => {
-          enVuelo = null;
-        },
-      );
-      enVuelo = promesa;
-      return promesa;
+    return {
+      iniciar: (): Promise<T> => {
+        if (enVuelo) return enVuelo;
+        const bloqueos = obtenerBloqueos();
+        const promesa: Promise<T> = (
+          bloqueos ? bloqueos.request(nombreBloqueo, ejecutar) : ejecutar()
+        ).finally(() => {
+          if (enVuelo === promesa) enVuelo = null;
+        });
+        enVuelo = promesa;
+        return promesa;
+      },
+      olvidar: () => {
+        enVuelo = null;
+      },
     };
   }
 
-  const refrescarCuenta = crearRefrescador(
+  const refrescadorCuenta = crearRefrescador(
     BLOQUEO_REFRESCO_CUENTA,
     async (): Promise<Resultado<Sesion | null>> => {
       const generacion = generacionCuenta;
       const res = await llamar(() => cliente.POST('/api/v1/auth/refrescar'));
+      // Si mientras tanto la cuenta salió o ingresó de nuevo, esta respuesta llegó tarde: se ignora.
+      if (generacion !== generacionCuenta) return { ok: true, datos: null };
       if (res.ok) {
-        if (generacion === generacionCuenta) {
-          credencialCuenta = aCredencial(res.datos.tokenAcceso, res.datos.venceEn);
-        }
+        credencialCuenta = aCredencial(res.datos.tokenAcceso, res.datos.venceEn);
         return { ok: true, datos: convertirSesion(res.datos) };
       }
       if (!res.fallo.red && res.fallo.estado === 401 && res.fallo.codigo === 'NO_AUTENTICADO') {
@@ -248,6 +253,14 @@ export function crearServiciosReales(opciones: OpcionesServiciosReales = {}): Se
       return res;
     },
   );
+
+  const refrescarCuenta = refrescadorCuenta.iniciar;
+
+  /** Cierra la generación actual de la cuenta: ningún refresco anterior puede volver a escribir. */
+  function reiniciarGeneracionCuenta(): void {
+    generacionCuenta += 1;
+    refrescadorCuenta.olvidar();
+  }
 
   const refrescarEquipo = crearRefrescador(
     BLOQUEO_REFRESCO_EQUIPO,
@@ -263,7 +276,7 @@ export function crearServiciosReales(opciones: OpcionesServiciosReales = {}): Se
       }
       return res;
     },
-  );
+  ).iniciar;
 
   function convertirDispositivo(dispositivo: {
     id: string;
@@ -354,6 +367,7 @@ export function crearServiciosReales(opciones: OpcionesServiciosReales = {}): Se
       const resultado = res.datos;
       switch (resultado.tipo) {
         case 'sesion':
+          reiniciarGeneracionCuenta();
           credencialCuenta = aCredencial(
             resultado.sesion.tokenAcceso,
             resultado.sesion.venceEn,
@@ -375,6 +389,7 @@ export function crearServiciosReales(opciones: OpcionesServiciosReales = {}): Se
         cliente.POST('/api/v1/auth/segundo-factor', { body: { desafio, codigo } }),
       );
       if (!res.ok) throw aErrorSesion(res.fallo);
+      reiniciarGeneracionCuenta();
       credencialCuenta = aCredencial(res.datos.tokenAcceso, res.datos.venceEn);
       return convertirSesion(res.datos);
     },
@@ -386,11 +401,12 @@ export function crearServiciosReales(opciones: OpcionesServiciosReales = {}): Se
     },
 
     async salir(): Promise<void> {
+      reiniciarGeneracionCuenta();
       try {
         const res = await llamarSinContenido(() => cliente.POST('/api/v1/auth/salir'));
         if (!res.ok) throw aErrorSesion(res.fallo);
       } finally {
-        generacionCuenta += 1;
+        reiniciarGeneracionCuenta();
         credencialCuenta = null;
       }
     },

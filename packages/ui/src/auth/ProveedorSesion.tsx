@@ -33,6 +33,9 @@ const ContextoSesion = createContext<ContextoSesionValor | null>(null);
 
 const MARGEN_MAXIMO_MS = 60_000;
 
+const AVISO_SIN_CONEXION = 'No hay conexión. Reintenta para mantener tu sesión.';
+const AVISO_FALLA_SERVIDOR = 'No pudimos renovar tu sesión. Reintenta para mantenerla.';
+
 function calcularDemoraRenovacion(venceEnIso: string): number | null {
   const venceMs = Date.parse(venceEnIso);
   if (Number.isNaN(venceMs)) return null;
@@ -54,6 +57,8 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
   const [avisoIngreso, setAvisoIngreso] = useState<string | null>(null);
 
   const montadoRef = useRef(true);
+  /** Sube con cada salida, vencimiento o ingreso: un refresco de una generación anterior se descarta. */
+  const generacionRef = useRef(0);
   const promesaRefrescoRef = useRef<Promise<Sesion | null> | null>(null);
   const sesionRef = useRef<Sesion | null>(null);
   const temporizadorRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,23 +86,31 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
     setAvisoIngreso(null);
   }, []);
 
+  const invalidarRefrescos = useCallback(() => {
+    generacionRef.current += 1;
+    promesaRefrescoRef.current = null;
+  }, []);
+
   const marcarSesionVencida = useCallback(() => {
+    invalidarRefrescos();
     cancelarTemporizador();
     sesionRef.current = null;
     setSesion(null);
     setErrorConexion(null);
     setEstado('sin_sesion');
     setAvisoIngreso(MENSAJE_SESION_VENCIDA);
-  }, [cancelarTemporizador]);
+  }, [cancelarTemporizador, invalidarRefrescos]);
 
   const refrescar = useCallback((): Promise<Sesion | null> => {
     if (promesaRefrescoRef.current !== null) {
       return promesaRefrescoRef.current;
     }
 
-    const promesa = servicio
+    const generacion = generacionRef.current;
+    const promesa: Promise<Sesion | null> = servicio
       .refrescar()
       .then((nuevaSesion) => {
+        if (generacion !== generacionRef.current) return null;
         if (!montadoRef.current) return nuevaSesion;
         if (nuevaSesion) {
           aplicarSesion(nuevaSesion);
@@ -111,13 +124,19 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
         return nuevaSesion;
       })
       .catch((error: unknown) => {
+        if (generacion !== generacionRef.current) return null;
         if (!montadoRef.current) return null;
         const codigo = obtenerCodigoError(error);
         if (codigo === 'sin_conexion') {
-          setErrorConexion('No hay conexión. Reintenta para mantener tu sesión.');
+          setErrorConexion(AVISO_SIN_CONEXION);
           if (!sesionRef.current) {
             setEstado('error_conexion');
           }
+          return null;
+        }
+        if (codigo === 'desconocido' && sesionRef.current) {
+          // Una falla del servidor no cierra una sesión que ya existe: se avisa y se puede reintentar.
+          setErrorConexion(AVISO_FALLA_SERVIDOR);
           return null;
         }
         cancelarTemporizador();
@@ -128,7 +147,9 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
         return null;
       })
       .finally(() => {
-        promesaRefrescoRef.current = null;
+        if (promesaRefrescoRef.current === promesa) {
+          promesaRefrescoRef.current = null;
+        }
       });
 
     promesaRefrescoRef.current = promesa;
@@ -159,29 +180,33 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
     async (correo: string, clave: string): Promise<ResultadoIngreso> => {
       const resultado = await servicio.ingresar(correo, clave);
       if (resultado.tipo === 'sesion' && montadoRef.current) {
+        invalidarRefrescos();
         aplicarSesion(resultado.sesion);
       }
       return resultado;
     },
-    [aplicarSesion, servicio],
+    [aplicarSesion, invalidarRefrescos, servicio],
   );
 
   const verificarSegundoFactor = useCallback(
     async (desafio: string, codigo: string): Promise<Sesion> => {
       const nuevaSesion = await servicio.verificarSegundoFactor(desafio, codigo);
       if (montadoRef.current) {
+        invalidarRefrescos();
         aplicarSesion(nuevaSesion);
       }
       return nuevaSesion;
     },
-    [aplicarSesion, servicio],
+    [aplicarSesion, invalidarRefrescos, servicio],
   );
 
   const salir = useCallback(async (): Promise<void> => {
+    invalidarRefrescos();
     cancelarTemporizador();
     try {
       await servicio.salir();
     } finally {
+      invalidarRefrescos();
       if (montadoRef.current) {
         sesionRef.current = null;
         setSesion(null);
@@ -190,7 +215,7 @@ export function ProveedorSesion({ servicio, children }: ProveedorSesionProps) {
         setEstado('sin_sesion');
       }
     }
-  }, [cancelarTemporizador, servicio]);
+  }, [cancelarTemporizador, invalidarRefrescos, servicio]);
 
   const pedirRecuperacion = useCallback(
     (correo: string) => servicio.pedirRecuperacion(correo),
