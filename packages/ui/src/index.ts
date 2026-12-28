@@ -19,7 +19,14 @@ export {
   type VarianteBoton,
   type VarianteInsignia,
 } from './componentes';
-export { calcularCursorPrecio, formatearPrecioClp, leerPrecioClp } from './moneda';
+export {
+  PRECIO_MAXIMO_CLP,
+  analizarPrecioClp,
+  calcularCursorPrecio,
+  formatearPrecioClp,
+  leerPrecioClp,
+  type ResultadoAnalisisPrecio,
+} from './moneda';
 export { validarCorreo } from './validaciones';
 export {
   ORDEN_TABS_PANEL_DERECHO,

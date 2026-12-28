@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { calcularCursorPrecio, formatearPrecioClp, leerPrecioClp } from './moneda';
+import {
+  PRECIO_MAXIMO_CLP,
+  analizarPrecioClp,
+  calcularCursorPrecio,
+  formatearPrecioClp,
+  leerPrecioClp,
+} from './moneda';
 
 describe('Utilidades de moneda CLP', () => {
   it('formatea pesos enteros como $6.700 sin decimales', () => {
@@ -18,7 +24,17 @@ describe('Utilidades de moneda CLP', () => {
     expect(leerPrecioClp('0')).toBe(0);
     expect(leerPrecioClp('6700')).toBe(6700);
     expect(leerPrecioClp('$6.700')).toBe(6700);
+    expect(leerPrecioClp('$ 6.700')).toBe(6700);
     expect(leerPrecioClp(' 12.500 ')).toBe(12500);
+  });
+
+  it('analiza decimales y tope de 99.999.999 sin convertirlos en otro precio', () => {
+    expect(PRECIO_MAXIMO_CLP).toBe(99_999_999);
+    expect(analizarPrecioClp('6.700,50')).toEqual({ ok: false, motivo: 'decimales' });
+    expect(analizarPrecioClp('6700.50')).toEqual({ ok: false, motivo: 'decimales' });
+    expect(analizarPrecioClp('100000000')).toEqual({ ok: false, motivo: 'maximo' });
+    expect(analizarPrecioClp('99.999.999')).toEqual({ ok: true, valor: 99_999_999 });
+    expect(analizarPrecioClp('$ 6.700')).toEqual({ ok: true, valor: 6700 });
   });
 
   it('mantiene la posición lógica del cursor al formatear mientras se escribe', () => {

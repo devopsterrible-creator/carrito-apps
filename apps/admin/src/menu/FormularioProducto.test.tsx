@@ -187,7 +187,7 @@ describe('FormularioProducto', () => {
 
     const spyProcesar = vi
       .spyOn(fotoModulo, 'procesarFotoParaSubir')
-      .mockResolvedValue({
+      .mockResolvedValueOnce({
         blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' }),
         vistaPreviaDataUrl: 'data:image/webp;base64,AAA=',
       });
@@ -212,7 +212,24 @@ describe('FormularioProducto', () => {
         expect(screen.getByRole('alert').textContent).toContain(
           'Guardamos el producto, pero no la foto.',
         );
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', { name: 'Reintentar foto' }),
+        );
       });
+
+      // Elegir un archivo inválido no borra la foto válida ni reabre "Agregar producto"
+      const archivoInvalido = new File(['bad'], 'malo.gif', { type: 'image/gif' });
+      fireEvent.change(inputFoto, { target: { files: [archivoInvalido] } });
+      await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toContain(
+          'Usa una foto jpg, png o webp.',
+        );
+      });
+      expect(screen.queryByRole('button', { name: 'Agregar producto' })).toBeNull();
+      expect(screen.getByAltText('Vista previa de la foto').getAttribute('src')).toBe(
+        'data:image/webp;base64,AAA=',
+      );
+      expect(screen.getByRole('button', { name: 'Reintentar foto' })).toBeTruthy();
 
       fireEvent.click(screen.getByRole('button', { name: 'Reintentar foto' }));
       await waitFor(() => {
@@ -223,5 +240,62 @@ describe('FormularioProducto', () => {
     } finally {
       spyProcesar.mockRestore();
     }
+  });
+
+  it('rechaza decimales en precio sin cambiar el valor, respeta tope 99.999.999 y usa placeholder Ej.: $6.700', () => {
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={crearServicioStub()}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    const campoPrecio = screen.getByLabelText('Precio') as HTMLInputElement;
+    expect(campoPrecio.getAttribute('placeholder')).toBe('Ej.: $6.700');
+
+    fireEvent.change(campoPrecio, { target: { value: '6700' } });
+    expect(campoPrecio.value).toBe('$6.700');
+
+    // Pegar decimales no altera el precio y avisa
+    fireEvent.change(campoPrecio, { target: { value: '6.700,50' } });
+    expect(campoPrecio.value).toBe('$6.700');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Ingresa el precio en pesos, sin decimales.',
+    );
+
+    // Superar el tope conserva el valor anterior
+    fireEvent.change(campoPrecio, { target: { value: '100000000' } });
+    expect(campoPrecio.value).toBe('$6.700');
+
+    // Escribir una letra en medio conserva el cursor donde estaba
+    campoPrecio.setSelectionRange(2, 2);
+    fireEvent.change(campoPrecio, {
+      target: { value: '$6a.700', selectionStart: 3 },
+    });
+    expect(campoPrecio.value).toBe('$6.700');
+    expect(campoPrecio.selectionStart).toBe(2);
+  });
+
+  it('limpia el valor del input de archivo después de cada selección', async () => {
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={crearServicioStub()}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    const inputFoto = screen.getByLabelText('Foto (opcional)') as HTMLInputElement;
+    const archivoInvalido = new File(['abc'], 'mal.gif', { type: 'image/gif' });
+    fireEvent.change(inputFoto, { target: { files: [archivoInvalido] } });
+
+    await waitFor(() => {
+      expect(inputFoto.value).toBe('');
+    });
   });
 });

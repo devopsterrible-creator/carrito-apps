@@ -16,6 +16,7 @@ export interface VistaCartaProps {
   servicio: ServicioMenu;
   aviso?: string | null;
   claveRecarga?: number;
+  claveFocoTitulo?: number;
   categoriaInicialId?: string | null;
   onProductosCargados?: (productos: Producto[]) => void;
   onCategoriasCargadas?: (categorias: Categoria[]) => void;
@@ -23,10 +24,23 @@ export interface VistaCartaProps {
   onEditarProducto: (producto: Producto) => void;
 }
 
+function aplicarOrdenIds<T extends { id: string }>(
+  actuales: T[],
+  idsOrden: string[],
+): T[] {
+  const posicion = new Map(idsOrden.map((id, idx) => [id, idx]));
+  return [...actuales].sort((a, b) => {
+    const posA = posicion.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+    const posB = posicion.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+    return posA - posB;
+  });
+}
+
 export function VistaCarta({
   servicio,
   aviso,
   claveRecarga = 0,
+  claveFocoTitulo = 0,
   categoriaInicialId,
   onProductosCargados,
   onCategoriasCargadas,
@@ -52,23 +66,39 @@ export function VistaCarta({
   const onCategoriasCargadasRef = useRef(onCategoriasCargadas);
   const cargaCatIdRef = useRef(0);
   const cargaProdIdRef = useRef(0);
+  const categoriaActivaIdRef = useRef<string | null>(categoriaInicialId ?? null);
+  const tituloRef = useRef<HTMLHeadingElement | null>(null);
+  const tituloProductosRef = useRef<HTMLHeadingElement | null>(null);
 
-  // Colas serializadas de ordenamiento (gana el último orden)
-  const categoriasConfirmadasRef = useRef<Categoria[]>([]);
+  // Colas serializadas de ordenamiento (categorías y por categoría de productos)
+  const categoriasConfirmadasIdsRef = useRef<string[]>([]);
   const colaOrdenCatRef = useRef<{ enCurso: boolean; pendiente: string[] | null }>({
     enCurso: false,
     pendiente: null,
   });
 
-  const productosConfirmadosRef = useRef<Producto[]>([]);
-  const colaOrdenProdRef = useRef<{ enCurso: boolean; pendiente: { categoriaId: string; ids: string[] } | null }>({
-    enCurso: false,
-    pendiente: null,
-  });
+  const colasOrdenProdRef = useRef<
+    Map<
+      string,
+      { enCurso: boolean; pendiente: string[] | null; ordenConfirmadoIds: string[] }
+    >
+  >(new Map());
 
-  // Control de concurrencia para el interruptor de disponibilidad (por producto)
-  const solicitudesDispRef = useRef<Map<string, number>>(new Map());
+  // Colas serializadas por producto para el interruptor de disponibilidad
+  const colasDispRef = useRef<
+    Map<string, { enCurso: boolean; pendiente: boolean | null }>
+  >(new Map());
   const disponibilidadConfirmadaRef = useRef<Map<string, boolean>>(new Map());
+
+  useEffect(() => {
+    categoriaActivaIdRef.current = categoriaActivaId;
+  }, [categoriaActivaId]);
+
+  useEffect(() => {
+    if (claveFocoTitulo > 0) {
+      tituloRef.current?.focus();
+    }
+  }, [claveFocoTitulo]);
 
   useEffect(() => {
     onProductosCargadosRef.current = onProductosCargados;
@@ -110,7 +140,7 @@ export function VistaCarta({
         servicio.listarCategorias(cursor),
       );
       if (cargaCatIdRef.current !== idActual) return;
-      categoriasConfirmadasRef.current = lista;
+      categoriasConfirmadasIdsRef.current = lista.map((c) => c.id);
       setCategorias(lista);
       setCategoriaActivaId((actual) => {
         if (actual && lista.some((c) => c.id === actual)) return actual;
@@ -141,7 +171,16 @@ export function VistaCarta({
           servicio.listarProductos({ categoriaId, cursor }),
         );
         if (cargaProdIdRef.current !== idActual) return;
-        productosConfirmadosRef.current = lista;
+        const existente = colasOrdenProdRef.current.get(categoriaId);
+        if (existente) {
+          existente.ordenConfirmadoIds = lista.map((p) => p.id);
+        } else {
+          colasOrdenProdRef.current.set(categoriaId, {
+            enCurso: false,
+            pendiente: null,
+            ordenConfirmadoIds: lista.map((p) => p.id),
+          });
+        }
         for (const item of lista) {
           disponibilidadConfirmadaRef.current.set(item.id, item.disponible);
         }
@@ -165,7 +204,6 @@ export function VistaCarta({
   useEffect(() => {
     if (!categoriaActivaId) {
       setTodosProductosCategoria([]);
-      productosConfirmadosRef.current = [];
       return;
     }
     void cargarProductosDeCategoria(categoriaActivaId);
@@ -182,18 +220,16 @@ export function VistaCarta({
 
     try {
       await servicio.ordenarCategorias(ids);
-      const mapa = new Map(categoriasConfirmadasRef.current.map((c) => [c.id, c]));
-      const reordenadas = ids.map((id) => mapa.get(id)).filter((c): c is Categoria => Boolean(c));
-      if (reordenadas.length === ids.length) {
-        categoriasConfirmadasRef.current = reordenadas;
-      }
+      categoriasConfirmadasIdsRef.current = ids;
     } catch (error: unknown) {
       cola.pendiente = null;
       if (error instanceof ErrorMenu && error.codigo === 'orden_desactualizado') {
         setErrorAccion(obtenerMensajeErrorMenu(error));
         await cargarCategorias();
       } else {
-        setCategorias(categoriasConfirmadasRef.current);
+        setCategorias((previas) =>
+          aplicarOrdenIds(previas, categoriasConfirmadasIdsRef.current),
+        );
         setErrorAccion(obtenerMensajeErrorMenu(error));
       }
     } finally {
@@ -204,38 +240,45 @@ export function VistaCarta({
     }
   }, [cargarCategorias, servicio]);
 
-  const procesarColaOrdenProductos = useCallback(async () => {
-    const cola = colaOrdenProdRef.current;
-    if (cola.enCurso || !cola.pendiente) return;
+  const procesarColaOrdenProductos = useCallback(
+    async (categoriaId: string) => {
+      const cola = colasOrdenProdRef.current.get(categoriaId);
+      if (!cola || cola.enCurso || !cola.pendiente) return;
 
-    cola.enCurso = true;
-    const { categoriaId, ids } = cola.pendiente;
-    cola.pendiente = null;
-    setErrorAccion(null);
-
-    try {
-      await servicio.ordenarProductos(categoriaId, ids);
-      const mapa = new Map(productosConfirmadosRef.current.map((p) => [p.id, p]));
-      const reordenados = ids.map((id) => mapa.get(id)).filter((p): p is Producto => Boolean(p));
-      if (reordenados.length === ids.length) {
-        productosConfirmadosRef.current = reordenados;
-      }
-    } catch (error: unknown) {
+      cola.enCurso = true;
+      const ids = cola.pendiente;
       cola.pendiente = null;
-      if (error instanceof ErrorMenu && error.codigo === 'orden_desactualizado') {
-        setErrorAccion(obtenerMensajeErrorMenu(error));
-        await cargarProductosDeCategoria(categoriaId);
-      } else {
-        setTodosProductosCategoria(productosConfirmadosRef.current);
-        setErrorAccion(obtenerMensajeErrorMenu(error));
+      setErrorAccion(null);
+
+      try {
+        await servicio.ordenarProductos(categoriaId, ids);
+        cola.ordenConfirmadoIds = ids;
+      } catch (error: unknown) {
+        cola.pendiente = null;
+        if (error instanceof ErrorMenu && error.codigo === 'orden_desactualizado') {
+          setErrorAccion(obtenerMensajeErrorMenu(error));
+          // Solo recarga la lista visible si la categoría sigue abierta.
+          if (categoriaActivaIdRef.current === categoriaId) {
+            await cargarProductosDeCategoria(categoriaId);
+          }
+        } else {
+          if (categoriaActivaIdRef.current === categoriaId) {
+            // Revierte solo el orden sin deshacer cambios de disponibilidad recientes.
+            setTodosProductosCategoria((previos) =>
+              aplicarOrdenIds(previos, cola.ordenConfirmadoIds),
+            );
+          }
+          setErrorAccion(obtenerMensajeErrorMenu(error));
+        }
+      } finally {
+        cola.enCurso = false;
+        if (cola.pendiente) {
+          void procesarColaOrdenProductos(categoriaId);
+        }
       }
-    } finally {
-      cola.enCurso = false;
-      if (cola.pendiente) {
-        void procesarColaOrdenProductos();
-      }
-    }
-  }, [cargarProductosDeCategoria, servicio]);
+    },
+    [cargarProductosDeCategoria, servicio],
+  );
 
   const ordenCategorias = useOrdenPuntero({
     items: categorias,
@@ -260,43 +303,88 @@ export function VistaCarta({
         ...idsProductos,
         ...combosCategoria.map((combo) => combo.id),
       ];
-      colaOrdenProdRef.current.pendiente = {
-        categoriaId: categoriaActivaId,
-        ids: idsCompletos,
-      };
-      void procesarColaOrdenProductos();
+      let cola = colasOrdenProdRef.current.get(categoriaActivaId);
+      if (!cola) {
+        cola = {
+          enCurso: false,
+          pendiente: null,
+          ordenConfirmadoIds: todosProductosCategoria.map((p) => p.id),
+        };
+        colasOrdenProdRef.current.set(categoriaActivaId, cola);
+      }
+      cola.pendiente = idsCompletos;
+      void procesarColaOrdenProductos(categoriaActivaId);
     },
     onAnunciar: setAnuncioOrden,
   });
 
   const alternarDisponibilidad = async (producto: Producto, disponible: boolean) => {
-    const idSolicitud = (solicitudesDispRef.current.get(producto.id) ?? 0) + 1;
-    solicitudesDispRef.current.set(producto.id, idSolicitud);
     setErrorAccion(null);
     setAvisoLocal(null);
 
+    if (!disponibilidadConfirmadaRef.current.has(producto.id)) {
+      disponibilidadConfirmadaRef.current.set(producto.id, producto.disponible);
+    }
+
+    // Actualización optimista inmediata
     setTodosProductosCategoria((previos) =>
       previos.map((item) => (item.id === producto.id ? { ...item, disponible } : item)),
     );
 
+    let cola = colasDispRef.current.get(producto.id);
+    if (!cola) {
+      cola = { enCurso: false, pendiente: null };
+      colasDispRef.current.set(producto.id, cola);
+    }
+    cola.pendiente = disponible;
+    if (cola.enCurso) return;
+
+    cola.enCurso = true;
     try {
-      await servicio.cambiarDisponibilidadProducto(producto.id, disponible);
-      if (solicitudesDispRef.current.get(producto.id) !== idSolicitud) return;
-      disponibilidadConfirmadaRef.current.set(producto.id, disponible);
-      productosConfirmadosRef.current = productosConfirmadosRef.current.map((item) =>
-        item.id === producto.id ? { ...item, disponible } : item,
-      );
-    } catch (error: unknown) {
-      if (solicitudesDispRef.current.get(producto.id) !== idSolicitud) return;
-      const estadoAnterior = disponibilidadConfirmadaRef.current.get(producto.id) ?? producto.disponible;
-      setTodosProductosCategoria((previos) =>
-        previos.map((item) =>
-          item.id === producto.id ? { ...item, disponible: estadoAnterior } : item,
-        ),
-      );
-      setErrorAccion(
-        `No pudimos cambiar la disponibilidad de ${producto.nombre}. ${obtenerMensajeErrorMenu(error)}`,
-      );
+      while (cola.pendiente !== null) {
+        const valor = cola.pendiente;
+        cola.pendiente = null;
+        try {
+          await servicio.cambiarDisponibilidadProducto(producto.id, valor);
+          // Cada respuesta correcta actualiza el confirmado aunque exista un cambio más nuevo.
+          disponibilidadConfirmadaRef.current.set(producto.id, valor);
+        } catch (error: unknown) {
+          // Solo si no hay un toque más nuevo, revierte al último estado confirmado.
+          if (cola.pendiente === null) {
+            const confirmado =
+              disponibilidadConfirmadaRef.current.get(producto.id) ?? producto.disponible;
+            setTodosProductosCategoria((previos) =>
+              previos.map((item) =>
+                item.id === producto.id ? { ...item, disponible: confirmado } : item,
+              ),
+            );
+            setErrorAccion(
+              `No pudimos cambiar la disponibilidad de ${producto.nombre}. ${obtenerMensajeErrorMenu(error)}`,
+            );
+          }
+        }
+      }
+    } finally {
+      cola.enCurso = false;
+    }
+  };
+
+  const seleccionarCategoria = (categoriaId: string) => {
+    setCategoriaActivaId(categoriaId);
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 1023px)').matches
+    ) {
+      const reducirMovimiento = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      requestAnimationFrame(() => {
+        tituloProductosRef.current?.scrollIntoView?.({
+          behavior: reducirMovimiento ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      });
     }
   };
 
@@ -306,7 +394,9 @@ export function VistaCarta({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <h1 ref={tituloRef} tabIndex={-1} className="text-xl font-semibold text-texto outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-marca rounded-control">
+          Carta
+        </h1>
         <div className="flex flex-wrap gap-2">
           <Boton
             variante="secundario"
@@ -419,7 +509,7 @@ export function VistaCarta({
                     <button
                       type="button"
                       aria-pressed={activa}
-                      onClick={() => setCategoriaActivaId(categoria.id)}
+                      onClick={() => seleccionarCategoria(categoria.id)}
                       className="min-h-12 flex-1 min-w-0 flex flex-wrap items-center gap-1.5 px-1 text-left rounded-control outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-marca cursor-pointer"
                     >
                       <span
@@ -456,7 +546,11 @@ export function VistaCarta({
           {/* Productos de la categoría seleccionada */}
           <Tarjeta as="section" vidrio className="p-4 space-y-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-texto break-words">
+              <h2
+                ref={tituloProductosRef}
+                tabIndex={-1}
+                className="text-base font-semibold text-texto break-words scroll-mt-4 outline-none"
+              >
                 {categoriaActiva?.nombre ?? 'Productos'}
               </h2>
               {categoriaActiva && !categoriaActiva.visible ? (
@@ -595,7 +689,7 @@ export function VistaCarta({
           if (esNueva) {
             setCategorias((prev) => {
               const siguiente = [...prev, categoria];
-              categoriasConfirmadasRef.current = siguiente;
+              categoriasConfirmadasIdsRef.current = siguiente.map((c) => c.id);
               return siguiente;
             });
             setCategoriaActivaId(categoria.id);
@@ -605,7 +699,7 @@ export function VistaCarta({
               const siguiente = prev.map((item) =>
                 item.id === categoria.id ? categoria : item,
               );
-              categoriasConfirmadasRef.current = siguiente;
+              categoriasConfirmadasIdsRef.current = siguiente.map((c) => c.id);
               return siguiente;
             });
             setAvisoLocal(`Guardamos los cambios de ${categoria.nombre}.`);

@@ -249,44 +249,7 @@ function EditorProductoPorRuta({
   const [buscando, setBuscando] = useState(!productoEnCache || categoriasEnCache.length === 0);
   const [noEncontrado, setNoEncontrado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const cargar = useCallback(async () => {
-    setBuscando(true);
-    setNoEncontrado(false);
-    setError(null);
-
-    try {
-      const listaCategorias =
-        categoriasEnCache.length > 0
-          ? categoriasEnCache
-          : await cargarTodasPaginas((cursor) => servicio.listarCategorias(cursor));
-      setCategorias(listaCategorias);
-
-      if (productoEnCache && productoEnCache.id === idProducto) {
-        setProducto(productoEnCache);
-        return;
-      }
-
-      let cursor: string | undefined;
-      for (;;) {
-        const pagina = await servicio.listarProductos({ cursor });
-        const encontrado = pagina.elementos.find((item) => item.id === idProducto);
-        if (encontrado) {
-          setProducto(encontrado);
-          return;
-        }
-        if (!pagina.siguiente) {
-          setNoEncontrado(true);
-          return;
-        }
-        cursor = pagina.siguiente;
-      }
-    } catch (err: unknown) {
-      setError(obtenerMensajeErrorMenu(err));
-    } finally {
-      setBuscando(false);
-    }
-  }, [categoriasEnCache, idProducto, productoEnCache, servicio]);
+  const [reintentoTick, setReintentoTick] = useState(0);
 
   useEffect(() => {
     let activo = true;
@@ -335,7 +298,7 @@ function EditorProductoPorRuta({
     return () => {
       activo = false;
     };
-  }, [categoriasEnCache, idProducto, productoEnCache, servicio]);
+  }, [categoriasEnCache, idProducto, productoEnCache, reintentoTick, servicio]);
 
   if (buscando) {
     return (
@@ -359,7 +322,7 @@ function EditorProductoPorRuta({
           {error}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Boton variante="secundario" onClick={() => void cargar()}>
+          <Boton variante="secundario" onClick={() => setReintentoTick((n) => n + 1)}>
             Reintentar
           </Boton>
           <Boton variante="fantasma" onClick={onVolver}>
@@ -517,6 +480,7 @@ function ContenidoAdmin({
 
   const [avisoCarta, setAvisoCarta] = useState<string | null>(null);
   const [claveRecargaCarta, setClaveRecargaCarta] = useState(0);
+  const [claveFocoTituloCarta, setClaveFocoTituloCarta] = useState(0);
   const [categoriaActivaCarta, setCategoriaActivaCarta] = useState<string | undefined>(undefined);
   const [categoriasCache, setCategoriasCache] = useState<Categoria[]>([]);
   const [productosCache, setProductosCache] = useState<Map<string, Producto>>(() => new Map());
@@ -703,6 +667,7 @@ function ContenidoAdmin({
               setCategoriaActivaCarta(creado.categoriaId);
               setAvisoCarta(`Agregamos ${creado.nombre} a la carta.`);
               setClaveRecargaCarta((n) => n + 1);
+              setClaveFocoTituloCarta((n) => n + 1);
               navegar('/carta');
             }}
             onVolver={() => navegar('/carta')}
@@ -736,6 +701,7 @@ function ContenidoAdmin({
               setCategoriaActivaCarta(actualizado.categoriaId);
               setAvisoCarta(`Guardamos los cambios de ${actualizado.nombre}.`);
               setClaveRecargaCarta((n) => n + 1);
+              setClaveFocoTituloCarta((n) => n + 1);
               navegar('/carta');
             }}
             onVolver={() => navegar('/carta')}
@@ -748,6 +714,7 @@ function ContenidoAdmin({
           servicio={servicioMenu}
           aviso={avisoCarta}
           claveRecarga={claveRecargaCarta}
+          claveFocoTitulo={claveFocoTituloCarta}
           categoriaInicialId={categoriaActivaCarta}
           onCategoriasCargadas={setCategoriasCache}
           onProductosCargados={registrarProductosCargados}

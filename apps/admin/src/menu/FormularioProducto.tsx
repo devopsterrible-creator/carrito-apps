@@ -1,10 +1,19 @@
 import { Image, Upload } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import {
   Boton,
   CampoTexto,
   Casilla,
   Tarjeta,
+  analizarPrecioClp,
   calcularCursorPrecio,
   formatearPrecioClp,
   leerPrecioClp,
@@ -58,6 +67,7 @@ export function FormularioProducto({
   const [precioTexto, setPrecioTexto] = useState(
     productoInicial ? formatearPrecioClp(productoInicial.precioClp) : '',
   );
+  const [cursorTick, setCursorTick] = useState(0);
   const [visible, setVisible] = useState(productoInicial?.visible ?? true);
   const [vistaPreviaFoto, setVistaPreviaFoto] = useState<string | null>(
     productoInicial?.fotoUrl ?? null,
@@ -73,20 +83,27 @@ export function FormularioProducto({
 
   const guardandoRef = useRef(false);
   const campoPorEnfocarRef = useRef<CampoFoco | null>(null);
+  const focoReintentarFotoRef = useRef(false);
   const cursorPendienteRef = useRef<number | null>(null);
   const categoriaRef = useRef<HTMLSelectElement | null>(null);
   const nombreRef = useRef<HTMLInputElement | null>(null);
   const precioRef = useRef<HTMLInputElement | null>(null);
+  const reintentarFotoRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (cursorPendienteRef.current !== null && precioRef.current) {
       const pos = cursorPendienteRef.current;
       cursorPendienteRef.current = null;
       precioRef.current.setSelectionRange?.(pos, pos);
     }
-  }, [precioTexto]);
+  }, [precioTexto, cursorTick]);
 
   useEffect(() => {
+    if (!guardando && focoReintentarFotoRef.current) {
+      focoReintentarFotoRef.current = false;
+      reintentarFotoRef.current?.focus();
+      return;
+    }
     if (!guardando && campoPorEnfocarRef.current) {
       const campo = campoPorEnfocarRef.current;
       campoPorEnfocarRef.current = null;
@@ -130,12 +147,28 @@ export function FormularioProducto({
   const manejarCambioPrecio = (evento: ChangeEvent<HTMLInputElement>) => {
     const valorAntes = evento.target.value;
     const cursorAntes = evento.target.selectionStart ?? valorAntes.length;
-    const entero = leerPrecioClp(valorAntes);
-    const valorDespues = entero === null ? '' : formatearPrecioClp(entero);
+    const analisis = analizarPrecioClp(valorAntes);
+
+    if (!analisis.ok) {
+      if (analisis.motivo === 'decimales') {
+        setErrores((prev) => ({
+          ...prev,
+          precio: 'Ingresa el precio en pesos, sin decimales.',
+        }));
+      }
+      const pos = calcularCursorPrecio(valorAntes, cursorAntes, precioTexto);
+      cursorPendienteRef.current = pos;
+      setCursorTick((n) => n + 1);
+      return;
+    }
+
+    const valorDespues = analisis.valor === null ? '' : formatearPrecioClp(analisis.valor);
     cursorPendienteRef.current = valorDespues
       ? calcularCursorPrecio(valorAntes, cursorAntes, valorDespues)
       : null;
     setPrecioTexto(valorDespues);
+    setCursorTick((n) => n + 1);
+
     if (errores.precio) {
       setErrores((prev) => {
         const copia = { ...prev };
@@ -146,7 +179,9 @@ export function FormularioProducto({
   };
 
   const manejarSeleccionFoto = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const archivo = evento.target.files?.[0];
+    const input = evento.target;
+    const archivo = input.files?.[0];
+    input.value = '';
     if (!archivo) return;
 
     setProcesandoFoto(true);
@@ -156,7 +191,7 @@ export function FormularioProducto({
       setFotoPendiente(procesada.blob);
       setVistaPreviaFoto(procesada.vistaPreviaDataUrl);
     } catch (error: unknown) {
-      setFotoPendiente(null);
+      // No borra la foto válida elegida previamente: vista previa y blob siguen sincronizados.
       setErrorFoto(obtenerMensajeErrorMenu(error));
     } finally {
       setProcesandoFoto(false);
@@ -173,6 +208,7 @@ export function FormularioProducto({
       setErrorFoto(
         `Guardamos el producto, pero no la foto. ${obtenerMensajeErrorMenu(error)}`,
       );
+      focoReintentarFotoRef.current = true;
     }
   };
 
@@ -193,9 +229,11 @@ export function FormularioProducto({
     evento.preventDefault();
     if (guardandoRef.current || procesandoFoto) return;
 
-    // Si ya se guardó el producto y solo falló la foto, no crear otro producto.
-    if (productoGuardado && fotoPendiente) {
-      await reintentarFoto();
+    // Una vez guardado el producto, nunca vuelve a crear ni editar.
+    if (productoGuardado) {
+      if (fotoPendiente) {
+        await reintentarFoto();
+      }
       return;
     }
 
@@ -365,7 +403,7 @@ export function FormularioProducto({
                 name="precio"
                 type="text"
                 inputMode="numeric"
-                placeholder="$6.700"
+                placeholder="Ej.: $6.700"
                 tamano="md"
                 value={precioTexto}
                 error={errores.precio}
@@ -448,14 +486,19 @@ export function FormularioProducto({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            {productoGuardado && fotoPendiente ? (
+            {productoGuardado ? (
               <>
-                <Boton
-                  onClick={() => void reintentarFoto()}
-                  disabled={guardando}
-                >
-                  {guardando ? 'Subiendo…' : 'Reintentar foto'}
-                </Boton>
+                {fotoPendiente ? (
+                  <button
+                    ref={reintentarFotoRef}
+                    type="button"
+                    disabled={guardando || procesandoFoto}
+                    onClick={() => void reintentarFoto()}
+                    className="inline-flex items-center justify-center rounded-control font-medium transition-colors outline-none disabled:opacity-70 disabled:pointer-events-none cursor-pointer boton-resalte bg-marca text-sobre-marca min-h-12 px-4 text-sm gap-2"
+                  >
+                    {guardando ? 'Subiendo…' : 'Reintentar foto'}
+                  </button>
+                ) : null}
                 <Boton
                   variante="secundario"
                   onClick={() => onGuardado(productoGuardado, modo === 'crear')}
