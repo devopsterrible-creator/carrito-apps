@@ -4,7 +4,12 @@ import { AceptarInvitacion } from './AceptarInvitacion';
 import { AltaSegundoFactor } from './AltaSegundoFactor';
 import { Ingreso } from './Ingreso';
 import { MarcoAcceso } from './MarcoAcceso';
-import { MENSAJE_SERVICIO_NO_DISPONIBLE, MENSAJE_SIN_ACCESO } from './mensajes';
+import {
+  MENSAJE_SERVICIO_NO_DISPONIBLE,
+  MENSAJE_SIN_ACCESO,
+  obtenerCodigoError,
+  obtenerMensajeError,
+} from './mensajes';
 import { useSesion } from './ProveedorSesion';
 import { RecuperarClave } from './RecuperarClave';
 import { RestablecerClave } from './RestablecerClave';
@@ -99,17 +104,25 @@ export function FlujoAcceso({
     }
   };
 
-  const manejarVerificar = async (desafio: string, codigo: string) => {
-    await verificarSegundoFactor(desafio, codigo);
-    setDesafioPendiente(null);
-  };
-
   const volverAlIngreso = (mensaje?: string) => {
     setDesafioPendiente(null);
     if (mensaje) {
       setAvisoLocal(mensaje);
     }
     navegar('/', { reemplazar: true });
+  };
+
+  const manejarVerificar = async (desafio: string, codigo: string) => {
+    try {
+      await verificarSegundoFactor(desafio, codigo);
+    } catch (error: unknown) {
+      if (obtenerCodigoError(error) === 'desafio_vencido') {
+        volverAlIngreso(obtenerMensajeError(error));
+        return;
+      }
+      throw error;
+    }
+    setDesafioPendiente(null);
   };
 
   if (ruta === '/recuperar') {

@@ -1,0 +1,348 @@
+import { MARCA_SIMULADO } from '@carrito/ui/auth/simulado';
+import { TAMANO_MAXIMO_FOTO_BYTES, blobADataUrl, validarTipoFoto } from '../foto';
+import {
+  ErrorMenu,
+  type CambioCategoria,
+  type CambioProducto,
+  type Categoria,
+  type FiltrosProductos,
+  type FotoGuardada,
+  type PaginaCategorias,
+  type PaginaProductos,
+  type Producto,
+  type ServicioMenu,
+} from '../tipos';
+
+export { MARCA_SIMULADO };
+
+const TAMANO_PAGINA = 10;
+const NOMBRE_FALLA_PRUEBA = 'Falla de prueba';
+
+function esperar(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function mismoConjuntoIds(actuales: string[], recibidos: string[]): boolean {
+  if (actuales.length !== recibidos.length) return false;
+  const setRecibidos = new Set(recibidos);
+  if (setRecibidos.size !== recibidos.length) return false;
+  return actuales.every((id) => setRecibidos.has(id));
+}
+
+function crearCategoriasIniciales(): Categoria[] {
+  return [
+    { id: 'cat-1', nombre: 'Sándwiches', visible: true },
+    { id: 'cat-2', nombre: 'Acompañamientos', visible: true },
+    { id: 'cat-3', nombre: 'Bebidas', visible: true },
+    { id: 'cat-4', nombre: 'Postres', visible: true },
+    { id: 'cat-5', nombre: 'Temporada', visible: false },
+  ];
+}
+
+function crearProductosIniciales(): Producto[] {
+  const productos: Producto[] = [
+    {
+      id: 'prod-1',
+      categoriaId: 'cat-1',
+      tipo: 'producto',
+      nombre: 'Completo italiano',
+      descripcion: 'Palta, tomate y mayo casera.',
+      descripcionContenido: null,
+      precioClp: 6700,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'prod-2',
+      categoriaId: 'cat-1',
+      tipo: 'producto',
+      nombre: NOMBRE_FALLA_PRUEBA,
+      descripcion: 'Rechaza cambios de disponibilidad y foto con sin_conexion.',
+      descripcionContenido: null,
+      precioClp: 4500,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'prod-3',
+      categoriaId: 'cat-1',
+      tipo: 'producto',
+      nombre: 'Churrasco luco',
+      descripcion: 'Carne a la plancha con queso fundido.',
+      descripcionContenido: null,
+      precioClp: 7200,
+      fotoUrl: null,
+      disponible: false,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'prod-4',
+      categoriaId: 'cat-1',
+      tipo: 'producto',
+      nombre: 'Lomito especial',
+      descripcion: null,
+      descripcionContenido: null,
+      precioClp: 6900,
+      fotoUrl: null,
+      disponible: true,
+      visible: false,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+  ];
+
+  // Completa hasta 12 productos regulares en cat-1 (> 10 para ejercitar paginación)
+  for (let i = 5; i <= 12; i += 1) {
+    productos.push({
+      id: `prod-${i}`,
+      categoriaId: 'cat-1',
+      tipo: 'producto',
+      nombre: `Producto Clásico ${i}`,
+      descripcion: i % 2 === 0 ? null : `Descripción breve ${i}.`,
+      descripcionContenido: null,
+      precioClp: 3500 + i * 300,
+      fotoUrl: null,
+      disponible: i !== 7,
+      visible: i !== 10,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    });
+  }
+
+  // 2 combos dentro de cat-1
+  productos.push(
+    {
+      id: 'combo-1',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: 'Combo Demo Uno',
+      descripcion: 'Promoción de prueba.',
+      descripcionContenido: '2 completos + bebida.',
+      precioClp: 10900,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'combo-2',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: 'Combo Demo Dos',
+      descripcion: 'Otra promoción de prueba.',
+      descripcionContenido: 'Sándwich + papas + bebida.',
+      precioClp: 9900,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+  );
+
+  // Completa hasta 30 elementos distribuidos entre cat-2..cat-5
+  const restoCategorias = ['cat-2', 'cat-3', 'cat-4', 'cat-5'];
+  for (let i = 15; i <= 30; i += 1) {
+    const categoriaId = restoCategorias[(i - 15) % restoCategorias.length];
+    productos.push({
+      id: `prod-${i}`,
+      categoriaId,
+      tipo: 'producto',
+      nombre: `Producto Carta ${i}`,
+      descripcion: i % 3 === 0 ? null : `Detalle breve del producto ${i}.`,
+      descripcionContenido: null,
+      precioClp: 1800 + (i - 14) * 250,
+      fotoUrl: null,
+      disponible: i % 5 !== 0,
+      visible: i % 6 !== 0,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    });
+  }
+
+  return productos;
+}
+
+export interface OpcionesServicioMenuSimulado {
+  demoraMs?: number;
+}
+
+/**
+ * Servicio simulado de carta exclusivo para desarrollo local.
+ * Nunca se importa en builds de producción ni con VITE_API_REAL=1.
+ */
+export function crearServicioMenuSimulado(
+  opciones: OpcionesServicioMenuSimulado = {},
+): ServicioMenu {
+  const demoraMs = opciones.demoraMs ?? 150;
+  let categorias: Categoria[] = crearCategoriasIniciales();
+  let productos: Producto[] = crearProductosIniciales();
+  let seqCat = categorias.length;
+  let seqProd = productos.length;
+
+  return {
+    async listarCategorias(cursor?: string): Promise<PaginaCategorias> {
+      await esperar(demoraMs);
+      const inicio = cursor ? Number.parseInt(cursor, 10) : 0;
+      const idx = Number.isNaN(inicio) || inicio < 0 ? 0 : inicio;
+      const fin = idx + TAMANO_PAGINA;
+      return {
+        elementos: categorias.slice(idx, fin).map((c) => ({ ...c })),
+        siguiente: fin < categorias.length ? String(fin) : null,
+      };
+    },
+
+    async crearCategoria(datos: CambioCategoria): Promise<Categoria> {
+      await esperar(demoraMs);
+      seqCat += 1;
+      const nueva: Categoria = {
+        id: `cat-nueva-${seqCat}`,
+        nombre: datos.nombre.trim(),
+        visible: datos.visible,
+      };
+      categorias.push(nueva);
+      return { ...nueva };
+    },
+
+    async editarCategoria(id: string, datos: CambioCategoria): Promise<Categoria> {
+      await esperar(demoraMs);
+      const idx = categorias.findIndex((c) => c.id === id);
+      if (idx === -1) throw new ErrorMenu('desconocido');
+      const editada: Categoria = {
+        ...categorias[idx],
+        nombre: datos.nombre.trim(),
+        visible: datos.visible,
+      };
+      categorias[idx] = editada;
+      return { ...editada };
+    },
+
+    async ordenarCategorias(ids: string[]): Promise<void> {
+      await esperar(demoraMs);
+      if (!mismoConjuntoIds(categorias.map((c) => c.id), ids)) {
+        throw new ErrorMenu('orden_desactualizado');
+      }
+      const mapa = new Map(categorias.map((c) => [c.id, c]));
+      categorias = ids.map((id) => mapa.get(id)!);
+    },
+
+    async listarProductos(filtros: FiltrosProductos = {}): Promise<PaginaProductos> {
+      await esperar(demoraMs);
+      const filtrados = productos.filter((item) => {
+        if (filtros.categoriaId && item.categoriaId !== filtros.categoriaId) return false;
+        if (filtros.tipo && item.tipo !== filtros.tipo) return false;
+        return true;
+      });
+      const inicio = filtros.cursor ? Number.parseInt(filtros.cursor, 10) : 0;
+      const idx = Number.isNaN(inicio) || inicio < 0 ? 0 : inicio;
+      const fin = idx + TAMANO_PAGINA;
+      return {
+        elementos: filtrados.slice(idx, fin).map((p) => ({
+          ...p,
+          gruposIds: [...p.gruposIds],
+        })),
+        siguiente: fin < filtrados.length ? String(fin) : null,
+      };
+    },
+
+    async crearProducto(datos: CambioProducto): Promise<Producto> {
+      await esperar(demoraMs);
+      seqProd += 1;
+      const nuevo: Producto = {
+        id: `prod-nuevo-${seqProd}`,
+        categoriaId: datos.categoriaId,
+        tipo: datos.tipo,
+        nombre: datos.nombre.trim(),
+        descripcion: datos.descripcion?.trim() || null,
+        descripcionContenido: datos.descripcionContenido ?? null,
+        precioClp: datos.precioClp,
+        fotoUrl: null,
+        disponible: true,
+        visible: datos.visible,
+        vigencia: datos.vigencia ?? null,
+        enVigencia: true,
+        gruposIds: [],
+      };
+      productos.push(nuevo);
+      return { ...nuevo, gruposIds: [] };
+    },
+
+    async editarProducto(id: string, datos: CambioProducto): Promise<Producto> {
+      await esperar(demoraMs);
+      const idx = productos.findIndex((p) => p.id === id);
+      if (idx === -1) throw new ErrorMenu('desconocido');
+      const actual = productos[idx];
+      const editado: Producto = {
+        ...actual,
+        categoriaId: datos.categoriaId,
+        tipo: datos.tipo,
+        nombre: datos.nombre.trim(),
+        precioClp: datos.precioClp,
+        visible: datos.visible,
+        descripcion: datos.descripcion?.trim() || null,
+        descripcionContenido: datos.descripcionContenido ?? null,
+        vigencia: datos.vigencia ?? null,
+      };
+      productos[idx] = editado;
+      return { ...editado, gruposIds: [...editado.gruposIds] };
+    },
+
+    async ordenarProductos(categoriaId: string, ids: string[]): Promise<void> {
+      await esperar(demoraMs);
+      const deCategoria = productos.filter((p) => p.categoriaId === categoriaId);
+      if (!mismoConjuntoIds(deCategoria.map((p) => p.id), ids)) {
+        throw new ErrorMenu('orden_desactualizado');
+      }
+      const mapa = new Map(deCategoria.map((p) => [p.id, p]));
+      const ordenados = ids.map((id) => mapa.get(id)!);
+      const otros = productos.filter((p) => p.categoriaId !== categoriaId);
+      productos = [...otros, ...ordenados];
+    },
+
+    async cambiarDisponibilidadProducto(id: string, disponible: boolean): Promise<void> {
+      await esperar(demoraMs);
+      const idx = productos.findIndex((p) => p.id === id);
+      if (idx === -1) throw new ErrorMenu('desconocido');
+      if (productos[idx].nombre === NOMBRE_FALLA_PRUEBA) {
+        throw new ErrorMenu('sin_conexion');
+      }
+      productos[idx] = { ...productos[idx], disponible };
+    },
+
+    async subirFoto(id: string, archivo: Blob): Promise<FotoGuardada> {
+      await esperar(demoraMs);
+      const idx = productos.findIndex((p) => p.id === id);
+      if (idx === -1) throw new ErrorMenu('desconocido');
+      if (productos[idx].nombre === NOMBRE_FALLA_PRUEBA) {
+        throw new ErrorMenu('sin_conexion');
+      }
+      if (!validarTipoFoto(archivo.type)) {
+        throw new ErrorMenu('formato_no_admitido');
+      }
+      if (archivo.size > TAMANO_MAXIMO_FOTO_BYTES) {
+        throw new ErrorMenu('foto_muy_grande');
+      }
+      const fotoUrl = await blobADataUrl(archivo);
+      productos[idx] = { ...productos[idx], fotoUrl };
+      return { fotoUrl };
+    },
+  };
+}

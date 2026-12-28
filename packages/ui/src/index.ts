@@ -3,16 +3,31 @@ export {
   Acordeon,
   Boton,
   CampoTexto,
+  Casilla,
+  Dialogo,
   Insignia,
+  Interruptor,
   Tarjeta,
   type AcordeonProps,
   type BotonProps,
   type CampoTextoProps,
+  type CasillaProps,
+  type DialogoProps,
   type InsigniaProps,
+  type InterruptorProps,
   type TamanoBoton,
   type VarianteBoton,
   type VarianteInsignia,
 } from './componentes';
+export {
+  PRECIO_MAXIMO_CLP,
+  analizarPrecioClp,
+  calcularCursorPrecio,
+  formatearPrecioClp,
+  leerPrecioClp,
+  type ResultadoAnalisisPrecio,
+} from './moneda';
+export { validarCorreo } from './validaciones';
 export {
   ORDEN_TABS_PANEL_DERECHO,
   ShellModular,

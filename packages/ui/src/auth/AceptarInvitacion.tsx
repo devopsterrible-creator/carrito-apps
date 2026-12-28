@@ -1,14 +1,20 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Boton } from '../componentes';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Boton, CampoTexto } from '../componentes';
 import { CampoClave } from './CampoClave';
 import { MarcoAcceso } from './MarcoAcceso';
-import { obtenerCodigoError, obtenerMensajeError } from './mensajes';
+import {
+  LARGO_MINIMO_CLAVE,
+  REGLA_CLAVE,
+  obtenerCodigoError,
+  obtenerMensajeError,
+} from './mensajes';
+import { ErrorSesion } from './tipos';
 
 export interface AceptarInvitacionProps {
   tituloApp?: string;
   token: string | null;
   franjaSuperior?: ReactNode;
-  onAceptar: (token: string, claveNueva: string) => Promise<void>;
+  onAceptar: (token: string, nombre: string, claveNueva: string) => Promise<void>;
   onVolverIngreso: (mensajeAviso?: string) => void;
 }
 
@@ -22,6 +28,8 @@ export function AceptarInvitacion({
   onAceptar,
   onVolverIngreso,
 }: AceptarInvitacionProps) {
+  const idRegla = useId();
+  const [nombre, setNombre] = useState('');
   const [claveNueva, setClaveNueva] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -33,8 +41,19 @@ export function AceptarInvitacion({
     evento.preventDefault();
     if (enviandoRef.current || !token) return;
 
+    const nombreLimpio = nombre.trim();
+    if (!nombreLimpio) {
+      setError('Escribe tu nombre.');
+      return;
+    }
+
     if (!claveNueva || !confirmacion) {
       setError('Completa ambos campos de contraseña.');
+      return;
+    }
+
+    if (claveNueva.length < LARGO_MINIMO_CLAVE) {
+      setError(obtenerMensajeError(new ErrorSesion('clave_debil')));
       return;
     }
 
@@ -48,7 +67,7 @@ export function AceptarInvitacion({
     setError(null);
 
     try {
-      await onAceptar(token, claveNueva);
+      await onAceptar(token, nombreLimpio, claveNueva);
       onVolverIngreso('Tu cuenta está lista. Ya puedes ingresar con tu nueva contraseña.');
     } catch (err: unknown) {
       const codigo = obtenerCodigoError(err);
@@ -88,7 +107,7 @@ export function AceptarInvitacion({
     <MarcoAcceso
       etiquetaApp={tituloApp}
       titulo="Aceptar invitación"
-      subtitulo="Crea tu contraseña para activar la cuenta."
+      subtitulo="Escribe tu nombre y crea tu contraseña para activar la cuenta."
       franjaSuperior={franjaSuperior}
     >
       {error ? (
@@ -101,15 +120,33 @@ export function AceptarInvitacion({
       ) : null}
 
       <form onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-4">
-        <CampoClave
-          etiqueta="Nueva contraseña"
-          name="claveNueva"
-          autoComplete="new-password"
-          value={claveNueva}
-          onChange={(e) => setClaveNueva(e.target.value)}
+        <CampoTexto
+          etiqueta="Tu nombre"
+          name="nombre"
+          type="text"
+          autoComplete="name"
+          tamano="md"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
           disabled={enviando}
           required
         />
+
+        <div className="space-y-1">
+          <CampoClave
+            etiqueta="Nueva contraseña"
+            name="claveNueva"
+            autoComplete="new-password"
+            aria-describedby={idRegla}
+            value={claveNueva}
+            onChange={(e) => setClaveNueva(e.target.value)}
+            disabled={enviando}
+            required
+          />
+          <p id={idRegla} className="text-xs text-texto-secundario">
+            {REGLA_CLAVE}
+          </p>
+        </div>
 
         <CampoClave
           etiqueta="Repetir nueva contraseña"

@@ -8,6 +8,7 @@ import {
   RecuperarClave,
   RestablecerClave,
   SegundoFactor,
+  obtenerMensajeError,
   type ServicioSesion,
 } from './index';
 import { crearServicioSesionSimulado } from './simulado';
@@ -100,7 +101,7 @@ describe('Pantallas de autenticación', () => {
     expect(pedirRecuperacion).toHaveBeenCalledTimes(1);
   });
 
-  it('RestablecerClave valida coincidencia sin exigir largo mínimo y avisa cierre de otras sesiones', async () => {
+  it('RestablecerClave valida coincidencia y avisa cierre de otras sesiones', async () => {
     const restablecerClave = vi.fn(async () => undefined);
     const onCompletado = vi.fn();
 
@@ -117,22 +118,86 @@ describe('Pantallas de autenticación', () => {
     const confirmar = screen.getByLabelText('Repetir nueva contraseña');
     expect(nueva.getAttribute('autocomplete')).toBe('new-password');
 
-    fireEvent.change(nueva, { target: { value: 'a' } });
-    fireEvent.change(confirmar, { target: { value: 'b' } });
+    fireEvent.change(nueva, { target: { value: 'clave-larga-1' } });
+    fireEvent.change(confirmar, { target: { value: 'clave-larga-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
 
     expect(screen.getByRole('alert').textContent).toMatch(/coinciden/i);
     expect(restablecerClave).not.toHaveBeenCalled();
 
-    // Acepta una clave corta válida (no hay largo mínimo inventado)
-    fireEvent.change(confirmar, { target: { value: 'a' } });
+    fireEvent.change(confirmar, { target: { value: 'clave-larga-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
 
     await waitFor(() => {
-      expect(restablecerClave).toHaveBeenCalledWith('valido', 'a');
+      expect(restablecerClave).toHaveBeenCalledWith('valido', 'clave-larga-1');
       expect(onCompletado).toHaveBeenCalledWith(
         expect.stringMatching(/cerraron las demás sesiones/i),
       );
+    });
+  });
+
+  it('RestablecerClave muestra la regla de 10 caracteres y no envía una clave más corta', () => {
+    const restablecerClave = vi.fn(async () => undefined);
+    render(
+      <RestablecerClave
+        token="valido"
+        onRestablecer={restablecerClave}
+        onIrRecuperar={vi.fn()}
+        onCompletado={vi.fn()}
+      />,
+    );
+
+    const nueva = screen.getByLabelText('Nueva contraseña');
+    expect(nueva.getAttribute('aria-describedby')).toBeTruthy();
+    const regla = document.getElementById(nueva.getAttribute('aria-describedby') ?? '');
+    expect(regla?.textContent).toMatch(/mínimo 10 caracteres/i);
+
+    fireEvent.change(nueva, { target: { value: '123456789' } });
+    fireEvent.change(screen.getByLabelText('Repetir nueva contraseña'), {
+      target: { value: '123456789' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'La contraseña debe tener al menos 10 caracteres.',
+    );
+    expect(restablecerClave).not.toHaveBeenCalled();
+  });
+
+  it('RestablecerClave acepta 10 caracteres sin símbolos y muestra el rechazo del servidor', async () => {
+    const restablecerClave = vi
+      .fn<(token: string, claveNueva: string) => Promise<void>>()
+      .mockRejectedValueOnce(new ErrorSesion('clave_debil'))
+      .mockResolvedValue(undefined);
+    const onCompletado = vi.fn();
+    render(
+      <RestablecerClave
+        token="valido"
+        onRestablecer={restablecerClave}
+        onIrRecuperar={vi.fn()}
+        onCompletado={onCompletado}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), {
+      target: { value: 'abcdefghij' },
+    });
+    fireEvent.change(screen.getByLabelText('Repetir nueva contraseña'), {
+      target: { value: 'abcdefghij' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(
+        'La contraseña debe tener al menos 10 caracteres.',
+      );
+    });
+    expect(restablecerClave).toHaveBeenCalledWith('valido', 'abcdefghij');
+    expect(onCompletado).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+    await waitFor(() => {
+      expect(onCompletado).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -149,14 +214,98 @@ describe('Pantallas de autenticación', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'clave1' } });
+    fireEvent.change(screen.getByLabelText('Tu nombre'), { target: { value: 'Camila Soto' } });
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), {
+      target: { value: 'clave-de-prueba' },
+    });
     fireEvent.change(screen.getByLabelText('Repetir nueva contraseña'), {
-      target: { value: 'clave1' },
+      target: { value: 'clave-de-prueba' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Activar cuenta' }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toMatch(/quien te invitó/i);
+    });
+  });
+
+  it('AceptarInvitacion pide el nombre, lo envía sin espacios sobrantes y usa autocomplete name', async () => {
+    const aceptarInvitacion = vi.fn(async () => undefined);
+    const onVolverIngreso = vi.fn();
+    render(
+      <AceptarInvitacion
+        token="valido"
+        onAceptar={aceptarInvitacion}
+        onVolverIngreso={onVolverIngreso}
+      />,
+    );
+
+    const nombre = screen.getByLabelText('Tu nombre');
+    expect(nombre.getAttribute('autocomplete')).toBe('name');
+    expect((nombre as HTMLInputElement).required).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), {
+      target: { value: 'clave-de-prueba' },
+    });
+    fireEvent.change(screen.getByLabelText('Repetir nueva contraseña'), {
+      target: { value: 'clave-de-prueba' },
+    });
+
+    // Sin nombre, o solo con espacios, no se envía.
+    fireEvent.click(screen.getByRole('button', { name: 'Activar cuenta' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/nombre/i);
+    fireEvent.change(nombre, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Activar cuenta' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/nombre/i);
+    expect(aceptarInvitacion).not.toHaveBeenCalled();
+
+    fireEvent.change(nombre, { target: { value: '  Camila Soto  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Activar cuenta' }));
+
+    await waitFor(() => {
+      expect(aceptarInvitacion).toHaveBeenCalledWith('valido', 'Camila Soto', 'clave-de-prueba');
+      expect(onVolverIngreso).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('AceptarInvitacion muestra la regla de 10 caracteres y valida antes de enviar', async () => {
+    const aceptarInvitacion = vi
+      .fn<(token: string, nombre: string, claveNueva: string) => Promise<void>>()
+      .mockRejectedValueOnce(new ErrorSesion('clave_debil'));
+    render(
+      <AceptarInvitacion
+        token="valido"
+        onAceptar={aceptarInvitacion}
+        onVolverIngreso={vi.fn()}
+      />,
+    );
+
+    const nueva = screen.getByLabelText('Nueva contraseña');
+    const regla = document.getElementById(nueva.getAttribute('aria-describedby') ?? '');
+    expect(regla?.textContent).toMatch(/mínimo 10 caracteres/i);
+
+    fireEvent.change(screen.getByLabelText('Tu nombre'), { target: { value: 'Camila Soto' } });
+    fireEvent.change(nueva, { target: { value: '123456789' } });
+    fireEvent.change(screen.getByLabelText('Repetir nueva contraseña'), {
+      target: { value: '123456789' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Activar cuenta' }));
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'La contraseña debe tener al menos 10 caracteres.',
+    );
+    expect(aceptarInvitacion).not.toHaveBeenCalled();
+
+    // Con 10 caracteres sin símbolos se envía; si el servidor igual la rechaza, se muestra su mensaje.
+    fireEvent.change(nueva, { target: { value: 'abcdefghij' } });
+    fireEvent.change(screen.getByLabelText('Repetir nueva contraseña'), {
+      target: { value: 'abcdefghij' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Activar cuenta' }));
+    await waitFor(() => {
+      expect(aceptarInvitacion).toHaveBeenCalledWith('valido', 'Camila Soto', 'abcdefghij');
+      expect(screen.getByRole('alert').textContent).toBe(
+        'La contraseña debe tener al menos 10 caracteres.',
+      );
     });
   });
 
@@ -274,5 +423,39 @@ describe('Pantallas de autenticación', () => {
         'Demasiados intentos. Espera un minuto y vuelve a probar.',
       );
     });
+  });
+
+  it('el simulado rechaza claves nuevas cortas con clave_debil y acepta las de 10 caracteres', async () => {
+    const servicio = crearServicioSesionSimulado({ demoraMs: 0 });
+
+    await expect(servicio.restablecerClave('valido', '123456789')).rejects.toMatchObject({
+      codigo: 'clave_debil',
+    });
+    await expect(
+      servicio.aceptarInvitacion('valido', 'Camila Soto', '123456789'),
+    ).rejects.toMatchObject({ codigo: 'clave_debil' });
+
+    await expect(servicio.restablecerClave('valido', 'abcdefghij')).resolves.toBeUndefined();
+    await expect(
+      servicio.aceptarInvitacion('valido', 'Camila Soto', 'abcdefghij'),
+    ).resolves.toBeUndefined();
+
+    // Un enlace inválido se informa antes que la clave.
+    await expect(servicio.restablecerClave('malo', '1')).rejects.toMatchObject({
+      codigo: 'enlace_invalido',
+    });
+    // Las cuentas de prueba no cambian.
+    await expect(servicio.ingresar('dueno@ejemplo.cl', 'prueba123')).resolves.toMatchObject({
+      tipo: 'sesion',
+    });
+  });
+
+  it('tiene mensajes en español para clave_debil y desafio_vencido', () => {
+    expect(obtenerMensajeError(new ErrorSesion('clave_debil'))).toBe(
+      'La contraseña debe tener al menos 10 caracteres.',
+    );
+    expect(obtenerMensajeError(new ErrorSesion('desafio_vencido'))).toBe(
+      'Pasó mucho tiempo. Vuelve a ingresar tu correo y contraseña.',
+    );
   });
 });

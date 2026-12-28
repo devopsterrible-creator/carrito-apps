@@ -19,7 +19,7 @@ Pantallas de entrada para Administración y Plataforma, y de PIN en Operación.
 
 ## Tareas
 
-- **T01 [IMPL]** Ingreso, recuperar y restablecer contraseña, aceptar invitación; en Plataforma, segundo factor (alta con QR y código).
+- **T01 [IMPL]** Ingreso, recuperar y restablecer contraseña, aceptar invitación; en Plataforma, segundo factor (alta con QR y código). Al aceptar la invitación la persona escribe su nombre. La contraseña nueva, al aceptar la invitación y al restablecerla, tiene mínimo 10 caracteres y no exige símbolos.
 - **T02 [IMPL]** Operación: vinculación del dispositivo una vez y elección de la persona por su nombre (queda recordada la última) y teclado numérico grande de PIN antes de abrir caja, cobrar, anular, mover plata o cerrar caja.
 
 ## Criterios de aceptación

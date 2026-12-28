@@ -21,13 +21,1011 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dispositivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vincula este equipo a una caja
+         * @description Deja la sesión del equipo en su propia cookie HttpOnly, distinta de la cookie de la persona.
+         */
+        post: operations["vincularDispositivo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dispositivos/refrescar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrega el token de acceso del equipo y a qué local y caja pertenece
+         * @description Usa la cookie del equipo. Códigos: NO_AUTENTICADO (401, el equipo no está vinculado) y DISPOSITIVO_REVOCADO (401).
+         */
+        post: operations["refrescarDispositivo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dispositivos/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personas activas del local, sin correo */
+        get: operations["personasDelEquipo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pin/verificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambia un PIN correcto por un token para una sola acción
+         * @description Códigos: PIN_INCORRECTO (422), SIN_PERMISO (403, la persona no puede hacer esa acción), PIN_BLOQUEADO (429, con bloqueadoHasta) y DISPOSITIVO_REVOCADO (401).
+         */
+        post: operations["verificarPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cajas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cajas activas del negocio, para vincular un equipo */
+        get: operations["cajas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingreso con correo y contraseña
+         * @description Al entrar deja el refresco en una cookie HttpOnly. Códigos: CREDENCIALES_INVALIDAS (401, igual si el correo no existe) y DEMASIADAS_PETICIONES (429).
+         */
+        post: operations["ingresar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/segundo-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completa el ingreso de Plataforma, o el alta de su segundo factor
+         * @description Códigos: CODIGO_INVALIDO (422), DESAFIO_VENCIDO (401, se vuelve a ingresar) y DEMASIADAS_PETICIONES (429).
+         */
+        post: operations["verificarSegundoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refrescar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrega un token de acceso nuevo y rota el refresco
+         * @description Usa la cookie de refresco. Sin una sesión vigente responde 401 NO_AUTENTICADO.
+         */
+        post: operations["refrescarSesion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/salir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra la sesión y borra la cookie de refresco
+         * @description Responde 204 aunque la sesión ya no exista.
+         */
+        post: operations["salir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recuperar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envía el enlace para cambiar la contraseña
+         * @description Responde 204 exista o no el correo. Código: DEMASIADAS_PETICIONES (429).
+         */
+        post: operations["pedirRecuperacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/restablecer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambia la contraseña con el enlace del correo y cierra las demás sesiones
+         * @description Códigos: ENLACE_INVALIDO (422, venció o ya se usó) y CLAVE_DEBIL (422).
+         */
+        post: operations["restablecerClave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitaciones/aceptar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activa la cuenta invitada con su nombre y su contraseña
+         * @description Códigos: ENLACE_INVALIDO (422, venció o ya se usó) y CLAVE_DEBIL (422).
+         */
+        post: operations["aceptarInvitacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personal del negocio, también el inactivo */
+        get: operations["personal"];
+        put?: never;
+        /**
+         * Crea a una persona con sus roles
+         * @description Códigos: CORREO_OBLIGATORIO (422, el rol administracion lo exige) y CORREO_EN_USO (409).
+         */
+        post: operations["crearPersona"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambia nombre, correo y roles, y activa o desactiva
+         * @description Desactivar conserva el historial. Códigos: ULTIMO_ADMINISTRADOR (409), CORREO_OBLIGATORIO (422) y CORREO_EN_USO (409).
+         */
+        put: operations["editarPersona"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define o reinicia el PIN de una persona */
+        put: operations["cambiarPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Locales del negocio. Así la app conoce el id del suyo */
+        get: operations["locales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datos, marca y parámetros del local */
+        get: operations["local"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambia datos, marca y parámetros del local
+         * @description El color y el logo son del negocio: valen para todos sus locales.
+         */
+        patch: operations["editarLocal"];
+        trace?: never;
+    };
+    "/api/v1/locales/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza el logo del negocio
+         * @description Máximo 2 MB, en jpg, png o webp. Códigos: CONTENIDO_DEMASIADO_GRANDE (413) y FORMATO_NO_ADMITIDO (415).
+         */
+        put: operations["subirLogo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categorías de la carta, también las ocultas */
+        get: operations["categorias"];
+        put?: never;
+        /** Crea una categoría al final de la carta */
+        post: operations["crearCategoria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/categorias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia el nombre de una categoría, la oculta o la muestra */
+        put: operations["editarCategoria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/categorias/orden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Guarda el orden de todas las categorías
+         * @description La lista va completa. Código: ORDEN_DESACTUALIZADO (409) si no calza con lo guardado.
+         */
+        put: operations["ordenarCategorias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Productos y combos, también los ocultos y los agotados */
+        get: operations["productos"];
+        put?: never;
+        /** Crea un producto o un combo al final de su categoría */
+        post: operations["crearProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/productos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplaza los datos de un producto o un combo */
+        put: operations["editarProducto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/productos/orden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Guarda el orden de los productos de una categoría
+         * @description La lista va completa. Código: ORDEN_DESACTUALIZADO (409) si no calza con lo guardado.
+         */
+        put: operations["ordenarProductos"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/productos/{id}/disponibilidad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Marca un producto como agotado o disponible */
+        patch: operations["cambiarDisponibilidadProducto"];
+        trace?: never;
+    };
+    "/api/v1/menu/productos/{id}/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza la foto de un producto
+         * @description Máximo 2 MB, en jpg, png o webp. Códigos: CONTENIDO_DEMASIADO_GRANDE (413) y FORMATO_NO_ADMITIDO (415).
+         */
+        put: operations["subirFotoProducto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/productos/{id}/grupos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define qué grupos de opciones lleva un producto y en qué orden */
+        put: operations["asignarGrupos"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/grupos-opciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Grupos de opciones reutilizables, con sus opciones */
+        get: operations["gruposOpciones"];
+        put?: never;
+        /** Crea un grupo con sus opciones */
+        post: operations["crearGrupoOpciones"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/grupos-opciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplaza un grupo y sus opciones */
+        put: operations["editarGrupoOpciones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/opciones/{id}/disponibilidad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Marca una opción como agotada o disponible */
+        patch: operations["cambiarDisponibilidadOpcion"];
+        trace?: never;
+    };
+    "/api/v1/menu/importaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revisa o aplica una carta cargada desde planilla
+         * @description Crea o actualiza por nombre dentro de la categoría. Con una sola fila con error no se aplica ninguna.
+         */
+        post: operations["importarCarta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plataforma/negocios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Negocios de la plataforma con su estado */
+        get: operations["negocios"];
+        put?: never;
+        /**
+         * Crea el negocio, su local con "Caja 1" y la invitación de su administrador
+         * @description Códigos: RUT_INVALIDO (422), RUT_DUPLICADO (409), SLUG_DUPLICADO (409) y CORREO_EN_USO (409).
+         */
+        post: operations["crearNegocio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        AccionSensible: "abrir_caja" | "cobrar" | "anular" | "mover_plata" | "cerrar_caja";
+        CajaDelLocal: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            nombreLocal: string;
+        };
+        CambioCategoria: {
+            nombre: string;
+            visible: boolean;
+        };
+        CambioGrupoOpciones: {
+            nombre: string;
+            /** Format: int32 */
+            minSeleccion: number;
+            /** Format: int32 */
+            maxSeleccion: number;
+            opciones: components["schemas"]["CambioOpcion"][];
+        };
+        CambioLocal: {
+            nombre?: null | string;
+            /** @description Vacía la borra */
+            direccion?: null | string;
+            /** @description Hexadecimal, por ejemplo #C2410C */
+            colorMarca?: null | string;
+            /**
+             * Format: int32
+             * @description De 5 a 60
+             */
+            expiraPagoMin?: null | number;
+            whatsappActivo?: null | boolean;
+        };
+        CambioOpcion: {
+            nombre: string;
+            /** Format: int32 */
+            precioExtraClp: number;
+            /**
+             * Format: uuid
+             * @description Nulo en una opción nueva
+             */
+            id?: null | string;
+        };
+        CambioPersona: {
+            nombre: string;
+            roles: components["schemas"]["RolNegocio"][];
+            activo: boolean;
+            /** @description Obligatorio con el rol administracion */
+            correo?: null | string;
+        };
+        CambioProducto: {
+            /** Format: uuid */
+            categoriaId: string;
+            tipo: components["schemas"]["TipoProducto"];
+            nombre: string;
+            /** Format: int32 */
+            precioClp: number;
+            visible: boolean;
+            descripcion?: null | string;
+            /** @description Solo combos: qué trae */
+            descripcionContenido?: null | string;
+            vigencia?: null | components["schemas"]["Vigencia"];
+        };
+        /** @enum {string} */
+        CanalPedido: "qr" | "vitrina";
+        Categoria: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            visible: boolean;
+        };
+        ClaveNueva: {
+            /** @description Token del enlace del correo */
+            token: string;
+            /** @description Mínimo 10 caracteres */
+            clave: string;
+        };
+        CodigoSegundoFactor: {
+            desafio: string;
+            /** @description 6 dígitos de la aplicación autenticadora */
+            codigo: string;
+        };
+        Disponibilidad: {
+            disponible: boolean;
+        };
+        Dispositivo: {
+            /** Format: uuid */
+            id: string;
+            nombreLocal: string;
+            nombreCaja: string;
+        };
+        ErrorFila: {
+            /**
+             * Format: int32
+             * @description La primera fila de datos es la 1
+             */
+            fila: number;
+            campo: string;
+            mensaje: string;
+        };
+        /** @enum {string} */
+        EstadoNegocio: "prueba" | "activo" | "atrasado" | "suspendido";
+        /** @enum {string} */
+        EstadoPago: "aprobado" | "rechazado" | "devuelto";
+        /** @enum {string} */
+        EstadoPedido: "ESPERANDO_PAGO" | "EN_COCINA" | "LISTO" | "ENTREGADO" | "ANULADO" | "EXPIRADO";
+        FilaImportacion: {
+            categoria: string;
+            nombre: string;
+            /** @description Pesos enteros, como texto */
+            precio: string;
+            /** @description producto o combo */
+            tipo: string;
+            descripcion?: null | string;
+        };
+        FotoGuardada: {
+            fotoUrl: string;
+        };
+        GrupoOpciones: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            /** Format: int32 */
+            minSeleccion: number;
+            /** Format: int32 */
+            maxSeleccion: number;
+            opciones: components["schemas"]["Opcion"][];
+        };
+        GruposDelProducto: {
+            /** @description En el orden en que se muestran */
+            gruposIds: string[];
+        };
+        /** Format: binary */
+        IFormFile: string;
+        Ingreso: {
+            correo: string;
+            clave: string;
+        };
+        InvitacionAceptada: {
+            /** @description Token del enlace del correo */
+            token: string;
+            /** @description Nombre de la persona, como lo verá su equipo */
+            nombre: string;
+            /** @description Mínimo 10 caracteres */
+            clave: string;
+        };
+        Local: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            direccion: null | string;
+            /** @description Dirección de la carta, la que abre el QR */
+            urlCarta: string;
+            logoUrl: null | string;
+            /** @description Hexadecimal, por ejemplo #C2410C */
+            colorMarca: null | string;
+            /** Format: int32 */
+            expiraPagoMin: number;
+            whatsappActivo: boolean;
+        };
+        LogoGuardado: {
+            logoUrl: string;
+        };
+        /** @enum {string} */
+        MedioPago: "efectivo" | "tarjeta_caja" | "en_linea";
+        /** @enum {string} */
+        ModoImportacion: "vista_previa" | "aplicar";
+        NegocioResumen: {
+            /** Format: uuid */
+            id: string;
+            rut: string;
+            razonSocial: string;
+            nombreFantasia: string;
+            estado: components["schemas"]["EstadoNegocio"];
+            /** Format: date-time */
+            creadoEn: string;
+        };
+        NuevaPersona: {
+            nombre: string;
+            roles: components["schemas"]["RolNegocio"][];
+            /** @description Obligatorio con el rol administracion. Si viene, se envía la invitación */
+            correo?: null | string;
+            /** @description 4 dígitos */
+            pin?: null | string;
+        };
+        NuevoDispositivo: {
+            /** Format: uuid */
+            cajaId: string;
+        };
+        NuevoNegocio: {
+            /** @description Con dígito verificador, por ejemplo 11111111-1 */
+            rut: string;
+            razonSocial: string;
+            nombreFantasia: string;
+            nombreLocal: string;
+            /** @description Parte final de la dirección de la carta. Único en toda la plataforma */
+            slugLocal: string;
+            /** @description Recibe la invitación */
+            correoAdministrador: string;
+        };
+        NuevoPin: {
+            /** @description 4 dígitos */
+            pin: string;
+        };
+        Opcion: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            /** Format: int32 */
+            precioExtraClp: number;
+            disponible: boolean;
+        };
+        OrdenCategorias: {
+            categoriasIds: string[];
+        };
+        OrdenProductos: {
+            /** Format: uuid */
+            categoriaId: string;
+            productosIds: string[];
+        };
+        PaginaOfCajaDelLocal: {
+            elementos: components["schemas"]["CajaDelLocal"][];
+            siguiente: null | string;
+        };
+        PaginaOfCategoria: {
+            elementos: components["schemas"]["Categoria"][];
+            siguiente: null | string;
+        };
+        PaginaOfGrupoOpciones: {
+            elementos: components["schemas"]["GrupoOpciones"][];
+            siguiente: null | string;
+        };
+        PaginaOfLocal: {
+            elementos: components["schemas"]["Local"][];
+            siguiente: null | string;
+        };
+        PaginaOfNegocioResumen: {
+            elementos: components["schemas"]["NegocioResumen"][];
+            siguiente: null | string;
+        };
+        PaginaOfPersona: {
+            elementos: components["schemas"]["Persona"][];
+            siguiente: null | string;
+        };
+        PaginaOfPersonaEquipo: {
+            elementos: components["schemas"]["PersonaEquipo"][];
+            siguiente: null | string;
+        };
+        PaginaOfProducto: {
+            elementos: components["schemas"]["Producto"][];
+            siguiente: null | string;
+        };
+        PedidoRecuperacion: {
+            correo: string;
+        };
+        Perfil: {
+            nombre: string;
+            esPlataforma: boolean;
+            roles: components["schemas"]["RolNegocio"][];
+            /** @description Nulo en las cuentas de Plataforma */
+            nombreNegocio?: null | string;
+        };
+        Persona: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            /** @description Nulo en quien solo usa PIN */
+            correo: null | string;
+            roles: components["schemas"]["RolNegocio"][];
+            tienePin: boolean;
+            /** @description Se le envió la invitación y todavía no la acepta */
+            invitacionPendiente: boolean;
+            activo: boolean;
+        };
+        PersonaEquipo: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+        };
+        PinIngresado: {
+            /** Format: uuid */
+            personaId: string;
+            /** @description 4 dígitos */
+            pin: string;
+            accion: components["schemas"]["AccionSensible"];
+        };
+        PinVerificado: {
+            /** @description Sirve una vez, solo para esa persona, ese local y esa acción */
+            tokenAccion: string;
+            /** Format: date-time */
+            venceEn: string;
+        };
+        PlanillaCarta: {
+            /** @description Hasta 500 */
+            filas: components["schemas"]["FilaImportacion"][];
+        };
+        Problema: {
+            type: string;
+            title: string;
+            /** Format: int32 */
+            status: number;
+            codigo: string;
+            correlacionId: string;
+            detail?: null | string;
+            instance?: null | string;
+        };
+        ProblemaPinBloqueado: {
+            type: string;
+            title: string;
+            /** Format: int32 */
+            status: number;
+            codigo: string;
+            correlacionId: string;
+            /** Format: date-time */
+            bloqueadoHasta: string;
+        };
+        Producto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            categoriaId: string;
+            tipo: components["schemas"]["TipoProducto"];
+            nombre: string;
+            descripcion: null | string;
+            /** @description Solo combos: qué trae */
+            descripcionContenido: null | string;
+            /** Format: int32 */
+            precioClp: number;
+            fotoUrl: null | string;
+            disponible: boolean;
+            visible: boolean;
+            vigencia: null | components["schemas"]["Vigencia"];
+            /** @description Lo calcula el servidor con la hora del local */
+            enVigencia: boolean;
+            /** @description Grupos de opciones, en el orden en que se muestran */
+            gruposIds: string[];
+        };
+        ResultadoImportacion: {
+            /** @description Falso en la vista previa y si alguna fila tiene error */
+            aplicada: boolean;
+            /** Format: int32 */
+            crea: number;
+            /** Format: int32 */
+            actualiza: number;
+            errores: components["schemas"]["ErrorFila"][];
+        };
+        ResultadoIngreso: components["schemas"]["ResultadoIngresoIngresoCompleto"] | components["schemas"]["ResultadoIngresoIngresoConSegundoFactor"] | components["schemas"]["ResultadoIngresoIngresoConAltaSegundoFactor"];
+        ResultadoIngresoIngresoCompleto: {
+            /** @enum {string} */
+            tipo: "sesion";
+            sesion: components["schemas"]["Sesion"];
+        };
+        ResultadoIngresoIngresoConAltaSegundoFactor: {
+            /** @enum {string} */
+            tipo: "alta_segundo_factor";
+            desafio: string;
+            /** @description Dirección otpauth:// para dibujar el código QR en la app */
+            uriOtp: string;
+        };
+        ResultadoIngresoIngresoConSegundoFactor: {
+            /** @enum {string} */
+            tipo: "segundo_factor";
+            desafio: string;
+        };
+        /** @enum {string} */
+        RolNegocio: "administracion" | "caja" | "cocina" | "despacho";
         Salud: {
             estado: string;
             version: string;
+        };
+        Sesion: {
+            tokenAcceso: string;
+            /** Format: date-time */
+            venceEn: string;
+            perfil: components["schemas"]["Perfil"];
+        };
+        SesionDispositivo: {
+            tokenAcceso: string;
+            /** Format: date-time */
+            venceEn: string;
+            dispositivo: components["schemas"]["Dispositivo"];
+        };
+        /** @enum {string} */
+        TipoProducto: "producto" | "combo";
+        Vigencia: {
+            /** Format: date */
+            desde?: null | string;
+            /**
+             * Format: date
+             * @description Último día en que se muestra
+             */
+            hasta?: null | string;
+            /** @description 1 es lunes y 7 es domingo. Vacío: todos los días */
+            diasSemana?: number[];
         };
     };
     responses: never;
@@ -54,6 +1052,1318 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Salud"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    vincularDispositivo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoDispositivo"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SesionDispositivo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    refrescarDispositivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SesionDispositivo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    personasDelEquipo: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfPersonaEquipo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificarPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinIngresado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinVerificado"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaPinBloqueado"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cajas: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfCajaDelLocal"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ingresar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ingreso"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoIngreso"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificarSegundoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodigoSegundoFactor"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sesion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    refrescarSesion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sesion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    salir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    pedirRecuperacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoRecuperacion"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    restablecerClave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaveNueva"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    aceptarInvitacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitacionAceptada"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    personal: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfPersona"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    crearPersona: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaPersona"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Persona"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarPersona: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioPersona"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Persona"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cambiarPin: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoPin"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    locales: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfLocal"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    local: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Local"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarLocal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioLocal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Local"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    subirLogo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    archivo: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoGuardado"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    categorias: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfCategoria"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    crearCategoria: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioCategoria"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarCategoria: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioCategoria"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ordenarCategorias: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrdenCategorias"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    productos: {
+        parameters: {
+            query?: {
+                categoriaId?: string;
+                tipo?: components["schemas"]["TipoProducto"];
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfProducto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    crearProducto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioProducto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarProducto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioProducto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ordenarProductos: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrdenProductos"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cambiarDisponibilidadProducto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Disponibilidad"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    subirFotoProducto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    archivo: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FotoGuardada"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    asignarGrupos: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GruposDelProducto"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    gruposOpciones: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfGrupoOpciones"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    crearGrupoOpciones: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioGrupoOpciones"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrupoOpciones"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarGrupoOpciones: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioGrupoOpciones"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrupoOpciones"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cambiarDisponibilidadOpcion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Disponibilidad"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    importarCarta: {
+        parameters: {
+            query: {
+                modo: components["schemas"]["ModoImportacion"];
+            };
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanillaCarta"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoImportacion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    negocios: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfNegocioResumen"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    crearNegocio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID que genera la app por intento. Repetirlo devuelve el mismo resultado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoNegocio"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NegocioResumen"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };

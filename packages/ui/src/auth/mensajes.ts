@@ -11,6 +11,11 @@ export const MENSAJE_SIN_ACCESO = 'Esta cuenta no tiene acceso aquí.';
 export const MENSAJE_SESION_VENCIDA =
   'Tu sesión venció. Vuelve a ingresar para continuar.';
 
+/** Largo mínimo de la contraseña según el contrato; no se exigen símbolos. */
+export const LARGO_MINIMO_CLAVE = 10;
+
+export const REGLA_CLAVE = `Mínimo ${LARGO_MINIMO_CLAVE} caracteres. No necesitas símbolos.`;
+
 export const MENSAJE_CLAVE_RESTABLECIDA =
   'Listo. Se cerraron las demás sesiones. Ingresa con tu nueva contraseña.';
 
@@ -19,6 +24,8 @@ const MENSAJES_ERROR: Record<CodigoErrorSesion, string> = {
   demasiados_intentos: 'Demasiados intentos. Espera un minuto y vuelve a probar.',
   enlace_invalido: 'Este enlace venció o ya fue usado.',
   codigo_invalido: 'Código incorrecto. Revisa tu aplicación autenticadora y vuelve a intentar.',
+  clave_debil: `La contraseña debe tener al menos ${LARGO_MINIMO_CLAVE} caracteres.`,
+  desafio_vencido: 'Pasó mucho tiempo. Vuelve a ingresar tu correo y contraseña.',
   sin_conexion: 'No hay conexión en este momento. Revisa tu internet y vuelve a intentar.',
   desconocido: 'No pudimos completar la acción. Vuelve a intentar.',
 };

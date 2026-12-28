@@ -1,3 +1,4 @@
+import { LARGO_MINIMO_CLAVE } from '../mensajes';
 import { ErrorSesion, type ResultadoIngreso, type ServicioSesion, type Sesion } from '../tipos';
 
 export const MARCA_SIMULADO = 'servicio-simulado-solo-desarrollo';
@@ -174,18 +175,24 @@ export function crearServicioSesionSimulado(
       await esperar(demoraMs);
     },
 
-    async restablecerClave(token: string, _claveNueva: string): Promise<void> {
+    async restablecerClave(token: string, claveNueva: string): Promise<void> {
       await esperar(demoraMs);
       if (token.trim() !== TOKEN_ENLACE_VALIDO) {
         throw new ErrorSesion('enlace_invalido');
       }
+      if (claveNueva.length < LARGO_MINIMO_CLAVE) {
+        throw new ErrorSesion('clave_debil');
+      }
       sesionActual = null;
     },
 
-    async aceptarInvitacion(token: string, _claveNueva: string): Promise<void> {
+    async aceptarInvitacion(token: string, _nombre: string, claveNueva: string): Promise<void> {
       await esperar(demoraMs);
       if (token.trim() !== TOKEN_ENLACE_VALIDO) {
         throw new ErrorSesion('enlace_invalido');
+      }
+      if (claveNueva.length < LARGO_MINIMO_CLAVE) {
+        throw new ErrorSesion('clave_debil');
       }
     },
   };

@@ -1,10 +1,10 @@
-// Formas provisorias hasta cerrar el contrato de BE-H05.
-
 export type CodigoErrorSesion =
   | 'credenciales'
   | 'demasiados_intentos'
   | 'enlace_invalido'
   | 'codigo_invalido'
+  | 'clave_debil'
+  | 'desafio_vencido'
   | 'sin_conexion'
   | 'desconocido';
 
@@ -44,5 +44,5 @@ export interface ServicioSesion {
   salir(): Promise<void>;
   pedirRecuperacion(correo: string): Promise<void>;
   restablecerClave(token: string, claveNueva: string): Promise<void>;
-  aceptarInvitacion(token: string, claveNueva: string): Promise<void>;
+  aceptarInvitacion(token: string, nombre: string, claveNueva: string): Promise<void>;
 }

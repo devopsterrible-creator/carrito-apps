@@ -6,9 +6,11 @@
     ".": "./src/index.ts",
     "./shell": "./src/shell/index.ts",
     "./auth": "./src/auth/index.ts",
-    "./auth/simulado": "./src/auth/simulado/index.ts"
+    "./auth/simulado": "./src/auth/simulado/index.ts",
+    "./auth/real": "./src/auth/real/index.ts"
   },
   "dependencies": {
+    "@carrito/api-client": "*",
     "@carrito/ui-tokens": "*",
     "qrcode.react": "^4.2.0"
   },

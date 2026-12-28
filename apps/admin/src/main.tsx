@@ -1,30 +1,56 @@
 import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ServicioSesion } from '@carrito/ui/auth';
+import { crearServiciosReales } from '@carrito/ui/auth/real';
 import { AplicacionAdmin } from './AplicacionAdmin';
+import type { ServicioMenu } from './menu';
+import type { ServicioPersonal } from './personal';
 import './estilos.css';
 
-interface EstadoServicio {
+interface EstadoServicios {
   listo: boolean;
   servicio: ServicioSesion | null;
+  servicioPersonal: ServicioPersonal | null;
+  servicioMenu: ServicioMenu | null;
   franjaSuperior: ReactNode;
 }
 
+// En desarrollo se usa el servicio simulado, salvo con VITE_API_REAL=1.
+// En producción o con VITE_API_REAL=1, Personal y Carta quedan sin servicio hasta implementar sus adaptadores reales.
 function ArranqueAdmin() {
-  const [estado, setEstado] = useState<EstadoServicio>(() => ({
-    listo: !import.meta.env.DEV,
-    servicio: null,
-    franjaSuperior: null,
-  }));
+  const [estado, setEstado] = useState<EstadoServicios>(() =>
+    import.meta.env.DEV && import.meta.env.VITE_API_REAL !== '1'
+      ? {
+          listo: false,
+          servicio: null,
+          servicioPersonal: null,
+          servicioMenu: null,
+          franjaSuperior: null,
+        }
+      : {
+          listo: true,
+          servicio: crearServiciosReales().sesion,
+          servicioPersonal: null,
+          servicioMenu: null,
+          franjaSuperior: null,
+        },
+  );
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || import.meta.env.VITE_API_REAL === '1') return;
     let activo = true;
-    void import('@carrito/ui/auth/simulado').then(({ FranjaSimulado, crearServicioSesionSimulado }) => {
+    void Promise.all([
+      import('@carrito/ui/auth/simulado'),
+      import('./personal/simulado'),
+      import('./menu/simulado'),
+    ]).then(([authSimulado, personalSimulado, menuSimulado]) => {
       if (!activo) return;
+      const { FranjaSimulado, crearServicioSesionSimulado } = authSimulado;
       setEstado({
         listo: true,
         servicio: crearServicioSesionSimulado(),
+        servicioPersonal: personalSimulado.crearServicioPersonalSimulado(),
+        servicioMenu: menuSimulado.crearServicioMenuSimulado(),
         franjaSuperior: <FranjaSimulado />,
       });
     });
@@ -38,6 +64,8 @@ function ArranqueAdmin() {
   return (
     <AplicacionAdmin
       servicio={estado.servicio}
+      servicioPersonal={estado.servicioPersonal}
+      servicioMenu={estado.servicioMenu}
       franjaSuperior={estado.franjaSuperior}
     />
   );

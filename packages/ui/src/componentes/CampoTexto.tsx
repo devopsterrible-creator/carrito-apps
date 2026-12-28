@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 
 export type TamanoCampoTexto = 'sm' | 'md';
 
@@ -9,6 +9,7 @@ export interface CampoTextoProps extends InputHTMLAttributes<HTMLInputElement> {
   elementoFinal?: ReactNode;
   /** `sm` (36 px, por defecto) mantiene el buscador del shell; `md` (48 px) cumple tamaño táctil. */
   tamano?: TamanoCampoTexto;
+  ref?: Ref<HTMLInputElement>;
 }
 
 const CLASES_TAMANO: Record<TamanoCampoTexto, string> = {
@@ -24,6 +25,7 @@ export function CampoTexto({
   tamano = 'sm',
   id,
   className = '',
+  ref,
   ...props
 }: CampoTextoProps) {
   const idGenerado = useId();
@@ -46,6 +48,7 @@ export function CampoTexto({
           </span>
         ) : null}
         <input
+          ref={ref}
           id={idInput}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? idError : undefined}

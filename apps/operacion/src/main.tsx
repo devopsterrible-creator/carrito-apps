@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AccionSensible, ServicioDispositivo, ServicioSesion } from '@carrito/ui/auth';
+import { crearServiciosReales } from '@carrito/ui/auth/real';
 import { AplicacionOperacion } from './AplicacionOperacion';
 import './estilos.css';
 
@@ -14,16 +15,28 @@ interface EstadoServicios {
   ) => ReactNode;
 }
 
+// En desarrollo se usa el servicio simulado, salvo con VITE_API_REAL=1. En producción siempre el real.
 function ArranqueOperacion() {
-  const [estado, setEstado] = useState<EstadoServicios>(() => ({
-    listo: !import.meta.env.DEV,
-    servicioSesion: null,
-    servicioDispositivo: null,
-    franjaSuperior: null,
-  }));
+  const [estado, setEstado] = useState<EstadoServicios>(() => {
+    if (import.meta.env.DEV && import.meta.env.VITE_API_REAL !== '1') {
+      return {
+        listo: false,
+        servicioSesion: null,
+        servicioDispositivo: null,
+        franjaSuperior: null,
+      };
+    }
+    const servicios = crearServiciosReales();
+    return {
+      listo: true,
+      servicioSesion: servicios.sesion,
+      servicioDispositivo: servicios.dispositivo,
+      franjaSuperior: null,
+    };
+  });
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || import.meta.env.VITE_API_REAL === '1') return;
     let activo = true;
     void import('@carrito/ui/auth/simulado').then(
       ({
