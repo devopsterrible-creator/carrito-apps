@@ -4,10 +4,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./shell": "./src/shell/index.ts"
+    "./shell": "./src/shell/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./auth/simulado": "./src/auth/simulado/index.ts"
   },
   "dependencies": {
-    "@carrito/ui-tokens": "*"
+    "@carrito/ui-tokens": "*",
+    "qrcode.react": "^4.2.0"
   },
   "peerDependencies": {
     "lucide-react": ">=1.0.0",

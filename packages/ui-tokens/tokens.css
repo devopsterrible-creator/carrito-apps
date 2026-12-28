@@ -49,6 +49,10 @@
   --color-error: #b91c1c;
   --color-error-suave: color-mix(in srgb, var(--color-error) 10%, var(--color-superficie));
 
+  /* Código QR: siempre oscuro sobre fondo claro, incluso en tema oscuro. */
+  --color-qr-fondo: #ffffff;
+  --color-qr-tinta: #1c1917;
+
   /* Radios. */
   --radius-control: 8px;
   --radius-panel: 12px;
