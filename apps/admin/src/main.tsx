@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { ServicioSesion } from '@carrito/ui/auth';
 import { crearServiciosReales } from '@carrito/ui/auth/real';
 import { AplicacionAdmin } from './AplicacionAdmin';
+import type { ServicioMenu } from './menu';
 import type { ServicioPersonal } from './personal';
 import './estilos.css';
 
@@ -10,19 +11,27 @@ interface EstadoServicios {
   listo: boolean;
   servicio: ServicioSesion | null;
   servicioPersonal: ServicioPersonal | null;
+  servicioMenu: ServicioMenu | null;
   franjaSuperior: ReactNode;
 }
 
 // En desarrollo se usa el servicio simulado, salvo con VITE_API_REAL=1.
-// En producción o con VITE_API_REAL=1, la sección Personal queda sin servicio hasta implementar su adaptador real.
+// En producción o con VITE_API_REAL=1, Personal y Carta quedan sin servicio hasta implementar sus adaptadores reales.
 function ArranqueAdmin() {
   const [estado, setEstado] = useState<EstadoServicios>(() =>
     import.meta.env.DEV && import.meta.env.VITE_API_REAL !== '1'
-      ? { listo: false, servicio: null, servicioPersonal: null, franjaSuperior: null }
+      ? {
+          listo: false,
+          servicio: null,
+          servicioPersonal: null,
+          servicioMenu: null,
+          franjaSuperior: null,
+        }
       : {
           listo: true,
           servicio: crearServiciosReales().sesion,
           servicioPersonal: null,
+          servicioMenu: null,
           franjaSuperior: null,
         },
   );
@@ -33,13 +42,15 @@ function ArranqueAdmin() {
     void Promise.all([
       import('@carrito/ui/auth/simulado'),
       import('./personal/simulado'),
-    ]).then(([authSimulado, personalSimulado]) => {
+      import('./menu/simulado'),
+    ]).then(([authSimulado, personalSimulado, menuSimulado]) => {
       if (!activo) return;
       const { FranjaSimulado, crearServicioSesionSimulado } = authSimulado;
       setEstado({
         listo: true,
         servicio: crearServicioSesionSimulado(),
         servicioPersonal: personalSimulado.crearServicioPersonalSimulado(),
+        servicioMenu: menuSimulado.crearServicioMenuSimulado(),
         franjaSuperior: <FranjaSimulado />,
       });
     });
@@ -54,6 +65,7 @@ function ArranqueAdmin() {
     <AplicacionAdmin
       servicio={estado.servicio}
       servicioPersonal={estado.servicioPersonal}
+      servicioMenu={estado.servicioMenu}
       franjaSuperior={estado.franjaSuperior}
     />
   );

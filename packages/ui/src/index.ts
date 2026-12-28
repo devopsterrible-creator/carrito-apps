@@ -6,6 +6,7 @@ export {
   Casilla,
   Dialogo,
   Insignia,
+  Interruptor,
   Tarjeta,
   type AcordeonProps,
   type BotonProps,
@@ -13,10 +14,12 @@ export {
   type CasillaProps,
   type DialogoProps,
   type InsigniaProps,
+  type InterruptorProps,
   type TamanoBoton,
   type VarianteBoton,
   type VarianteInsignia,
 } from './componentes';
+export { calcularCursorPrecio, formatearPrecioClp, leerPrecioClp } from './moneda';
 export { validarCorreo } from './validaciones';
 export {
   ORDEN_TABS_PANEL_DERECHO,

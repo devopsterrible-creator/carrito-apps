@@ -249,4 +249,77 @@ describe('AplicacionAdmin', () => {
       ).toBeTruthy();
     });
   });
+
+  it('busca productos en páginas al entrar directo a /carta/productos/ID y maneja ruta mal formada', async () => {
+    const { crearServicioMenuSimulado } = await import('./menu/simulado');
+    const servicioMenu = crearServicioMenuSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/carta/productos/prod-15');
+    const { unmount } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Editar Producto Carta 15' }),
+      ).toBeTruthy();
+    });
+    unmount();
+
+    window.history.replaceState(null, '', '/carta/productos/%E0');
+    render(<AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos este producto' }),
+      ).toBeTruthy();
+    });
+  });
+
+  it('muestra "El servicio no está disponible por ahora." en Carta sin servicioMenu', async () => {
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/carta');
+    render(<AplicacionAdmin servicio={servicioSesion} servicioMenu={null} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Carta' })).toBeTruthy();
+      expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
+    });
+  });
 });

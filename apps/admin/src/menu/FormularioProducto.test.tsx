@@ -1,0 +1,227 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FormularioProducto } from './FormularioProducto';
+import * as fotoModulo from './foto';
+import { ErrorMenu, type Categoria, type Producto, type ServicioMenu } from './tipos';
+
+const CATEGORIAS: Categoria[] = [
+  { id: 'cat-1', nombre: 'Sándwiches', visible: true },
+  { id: 'cat-2', nombre: 'Bebidas', visible: true },
+];
+
+function crearServicioStub(sobreescribir: Partial<ServicioMenu> = {}): ServicioMenu {
+  return {
+    listarCategorias: vi.fn(async () => ({ elementos: CATEGORIAS, siguiente: null })),
+    crearCategoria: vi.fn(),
+    editarCategoria: vi.fn(),
+    ordenarCategorias: vi.fn(),
+    listarProductos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+    crearProducto: vi.fn(async (datos) => ({
+      id: 'prod-nuevo',
+      ...datos,
+      descripcion: datos.descripcion ?? null,
+      descripcionContenido: datos.descripcionContenido ?? null,
+      vigencia: datos.vigencia ?? null,
+      fotoUrl: null,
+      disponible: true,
+      enVigencia: true,
+      gruposIds: [],
+    })),
+    editarProducto: vi.fn(async (id, datos) => ({
+      id,
+      ...datos,
+      descripcion: datos.descripcion ?? null,
+      descripcionContenido: datos.descripcionContenido ?? null,
+      vigencia: datos.vigencia ?? null,
+      fotoUrl: null,
+      disponible: true,
+      enVigencia: true,
+      gruposIds: [],
+    })),
+    ordenarProductos: vi.fn(),
+    cambiarDisponibilidadProducto: vi.fn(),
+    subirFoto: vi.fn(async () => ({ fotoUrl: 'data:image/webp;base64,AAA=' })),
+    ...sobreescribir,
+  };
+}
+
+describe('FormularioProducto', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('CA_T01.1: formatea el precio como $6.700 y lo envía como entero 6700 con descripción vacía como null', async () => {
+    const servicio = crearServicioStub();
+    const onGuardado = vi.fn();
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={onGuardado}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Completo italiano' },
+    });
+    const campoPrecio = screen.getByLabelText('Precio') as HTMLInputElement;
+    fireEvent.change(campoPrecio, { target: { value: '6700' } });
+    expect(campoPrecio.value).toBe('$6.700');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }));
+
+    await waitFor(() => {
+      expect(servicio.crearProducto).toHaveBeenCalledWith({
+        categoriaId: 'cat-1',
+        tipo: 'producto',
+        nombre: 'Completo italiano',
+        precioClp: 6700,
+        visible: true,
+        descripcion: null,
+        descripcionContenido: null,
+        vigencia: null,
+      });
+      expect(onGuardado).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('al editar conserva tipo, descripcionContenido y vigencia tal como venían', async () => {
+    const producto: Producto = {
+      id: 'combo-1',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: 'Combo Demo',
+      descripcion: 'Rico combo',
+      descripcionContenido: '2 completos + bebida',
+      precioClp: 9500,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: {
+        desde: '2026-12-01',
+        hasta: '2026-12-31',
+        diasSemana: [1, 2, 3],
+      },
+      enVigencia: true,
+      gruposIds: [],
+    };
+    const servicio = crearServicioStub();
+
+    render(
+      <FormularioProducto
+        modo="editar"
+        productoInicial={producto}
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Combo Actualizado' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => {
+      expect(servicio.editarProducto).toHaveBeenCalledWith('combo-1', {
+        categoriaId: 'cat-1',
+        tipo: 'combo',
+        nombre: 'Combo Actualizado',
+        precioClp: 9500,
+        visible: true,
+        descripcion: 'Rico combo',
+        descripcionContenido: '2 completos + bebida',
+        vigencia: producto.vigencia,
+      });
+    });
+  });
+
+  it('rechaza formato no admitido de foto con mensaje claro', async () => {
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={crearServicioStub()}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    const inputFoto = screen.getByLabelText('Foto (opcional)');
+    const archivoInvalido = new File(['abc'], 'anim.gif', { type: 'image/gif' });
+    fireEvent.change(inputFoto, { target: { files: [archivoInvalido] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Usa una foto jpg, png o webp.',
+      );
+    });
+  });
+
+  it('si falla la foto tras guardar el producto, avisa y permite reintentar solo la foto', async () => {
+    const subirFoto = vi
+      .fn()
+      .mockRejectedValueOnce(new ErrorMenu('sin_conexion'))
+      .mockResolvedValueOnce({ fotoUrl: 'data:image/webp;base64,OK=' });
+    const servicio = crearServicioStub({ subirFoto });
+    const onGuardado = vi.fn();
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={onGuardado}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Falla de prueba' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '3500' } });
+
+    const spyProcesar = vi
+      .spyOn(fotoModulo, 'procesarFotoParaSubir')
+      .mockResolvedValue({
+        blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' }),
+        vistaPreviaDataUrl: 'data:image/webp;base64,AAA=',
+      });
+
+    try {
+      // Simula selección de foto válida
+      const inputFoto = screen.getByLabelText('Foto (opcional)');
+      const foto = new File([new Uint8Array([1, 2, 3])], 'foto.jpg', {
+        type: 'image/jpeg',
+      });
+      fireEvent.change(inputFoto, { target: { files: [foto] } });
+
+      await waitFor(() => {
+        expect(spyProcesar).toHaveBeenCalledTimes(1);
+        expect(screen.getByAltText('Vista previa de la foto')).toBeTruthy();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }));
+
+      await waitFor(() => {
+        expect(servicio.crearProducto).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('alert').textContent).toContain(
+          'Guardamos el producto, pero no la foto.',
+        );
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar foto' }));
+      await waitFor(() => {
+        expect(subirFoto).toHaveBeenCalledTimes(2);
+        expect(servicio.crearProducto).toHaveBeenCalledTimes(1);
+        expect(onGuardado).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      spyProcesar.mockRestore();
+    }
+  });
+});

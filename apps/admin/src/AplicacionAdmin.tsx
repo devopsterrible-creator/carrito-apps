@@ -29,6 +29,15 @@ import {
   type Persona,
   type ServicioPersonal,
 } from './personal';
+import {
+  FormularioProducto,
+  VistaCarta,
+  cargarTodasPaginas,
+  obtenerMensajeErrorMenu,
+  type Categoria,
+  type Producto,
+  type ServicioMenu,
+} from './menu';
 
 const GRUPOS_ADMIN: GrupoNavegacion[] = [
   {
@@ -220,22 +229,297 @@ function EditorPersonaPorRuta({
   );
 }
 
+function EditorProductoPorRuta({
+  idProducto,
+  productoEnCache,
+  categoriasEnCache,
+  servicio,
+  onGuardado,
+  onVolver,
+}: {
+  idProducto: string;
+  productoEnCache?: Producto;
+  categoriasEnCache: Categoria[];
+  servicio: ServicioMenu;
+  onGuardado: (producto: Producto) => void;
+  onVolver: () => void;
+}) {
+  const [producto, setProducto] = useState<Producto | null>(productoEnCache ?? null);
+  const [categorias, setCategorias] = useState<Categoria[]>(categoriasEnCache);
+  const [buscando, setBuscando] = useState(!productoEnCache || categoriasEnCache.length === 0);
+  const [noEncontrado, setNoEncontrado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    setBuscando(true);
+    setNoEncontrado(false);
+    setError(null);
+
+    try {
+      const listaCategorias =
+        categoriasEnCache.length > 0
+          ? categoriasEnCache
+          : await cargarTodasPaginas((cursor) => servicio.listarCategorias(cursor));
+      setCategorias(listaCategorias);
+
+      if (productoEnCache && productoEnCache.id === idProducto) {
+        setProducto(productoEnCache);
+        return;
+      }
+
+      let cursor: string | undefined;
+      for (;;) {
+        const pagina = await servicio.listarProductos({ cursor });
+        const encontrado = pagina.elementos.find((item) => item.id === idProducto);
+        if (encontrado) {
+          setProducto(encontrado);
+          return;
+        }
+        if (!pagina.siguiente) {
+          setNoEncontrado(true);
+          return;
+        }
+        cursor = pagina.siguiente;
+      }
+    } catch (err: unknown) {
+      setError(obtenerMensajeErrorMenu(err));
+    } finally {
+      setBuscando(false);
+    }
+  }, [categoriasEnCache, idProducto, productoEnCache, servicio]);
+
+  useEffect(() => {
+    let activo = true;
+    const ejecutar = async () => {
+      setBuscando(true);
+      setNoEncontrado(false);
+      setError(null);
+
+      try {
+        const listaCategorias =
+          categoriasEnCache.length > 0
+            ? categoriasEnCache
+            : await cargarTodasPaginas((cursor) => servicio.listarCategorias(cursor));
+        if (!activo) return;
+        setCategorias(listaCategorias);
+
+        if (productoEnCache && productoEnCache.id === idProducto) {
+          setProducto(productoEnCache);
+          return;
+        }
+
+        let cursor: string | undefined;
+        for (;;) {
+          const pagina = await servicio.listarProductos({ cursor });
+          if (!activo) return;
+          const encontrado = pagina.elementos.find((item) => item.id === idProducto);
+          if (encontrado) {
+            setProducto(encontrado);
+            return;
+          }
+          if (!pagina.siguiente) {
+            setNoEncontrado(true);
+            return;
+          }
+          cursor = pagina.siguiente;
+        }
+      } catch (err: unknown) {
+        if (!activo) return;
+        setError(obtenerMensajeErrorMenu(err));
+      } finally {
+        if (activo) setBuscando(false);
+      }
+    };
+
+    void ejecutar();
+    return () => {
+      activo = false;
+    };
+  }, [categoriasEnCache, idProducto, productoEnCache, servicio]);
+
+  if (buscando) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-2 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <p role="status" className="text-sm text-texto-secundario">
+          Cargando producto…
+        </p>
+      </Tarjeta>
+    );
+  }
+
+  if (error) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <div
+          role="alert"
+          className="rounded-control border border-error bg-error-suave px-3 py-3 text-sm text-error"
+        >
+          {error}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Boton variante="secundario" onClick={() => void cargar()}>
+            Reintentar
+          </Boton>
+          <Boton variante="fantasma" onClick={onVolver}>
+            Volver a la carta
+          </Boton>
+        </div>
+      </Tarjeta>
+    );
+  }
+
+  if (noEncontrado || !producto) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">No encontramos este producto</h1>
+        <p className="text-sm text-texto-secundario">
+          Puede que el enlace sea antiguo o que el producto ya no esté disponible.
+        </p>
+        <Boton variante="secundario" onClick={onVolver}>
+          Volver a la carta
+        </Boton>
+      </Tarjeta>
+    );
+  }
+
+  return (
+    <FormularioProducto
+      modo="editar"
+      categorias={categorias}
+      productoInicial={producto}
+      servicio={servicio}
+      onGuardado={(actualizado) => onGuardado(actualizado)}
+      onCancelar={onVolver}
+    />
+  );
+}
+
+function NuevoProductoPorRuta({
+  categoriasEnCache,
+  categoriaInicialId,
+  servicio,
+  onGuardado,
+  onVolver,
+}: {
+  categoriasEnCache: Categoria[];
+  categoriaInicialId?: string;
+  servicio: ServicioMenu;
+  onGuardado: (producto: Producto) => void;
+  onVolver: () => void;
+}) {
+  const [categorias, setCategorias] = useState<Categoria[]>(categoriasEnCache);
+  const [cargando, setCargando] = useState(categoriasEnCache.length === 0);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const lista = await cargarTodasPaginas((cursor) =>
+        servicio.listarCategorias(cursor),
+      );
+      setCategorias(lista);
+    } catch (err: unknown) {
+      setError(obtenerMensajeErrorMenu(err));
+    } finally {
+      setCargando(false);
+    }
+  }, [servicio]);
+
+  useEffect(() => {
+    if (categoriasEnCache.length > 0) {
+      setCategorias(categoriasEnCache);
+      setCargando(false);
+      return;
+    }
+    void cargar();
+  }, [cargar, categoriasEnCache]);
+
+  if (cargando) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-2 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <p role="status" className="text-sm text-texto-secundario">
+          Cargando categorías…
+        </p>
+      </Tarjeta>
+    );
+  }
+
+  if (error) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <div
+          role="alert"
+          className="rounded-control border border-error bg-error-suave px-3 py-3 text-sm text-error"
+        >
+          {error}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Boton variante="secundario" onClick={() => void cargar()}>
+            Reintentar
+          </Boton>
+          <Boton variante="fantasma" onClick={onVolver}>
+            Volver a la carta
+          </Boton>
+        </div>
+      </Tarjeta>
+    );
+  }
+
+  if (categorias.length === 0) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Agregar producto</h1>
+        <p className="text-sm text-texto-secundario">
+          Tu carta está vacía. Crea primero una categoría para poder agregar productos.
+        </p>
+        <Boton variante="secundario" onClick={onVolver}>
+          Volver a la carta
+        </Boton>
+      </Tarjeta>
+    );
+  }
+
+  return (
+    <FormularioProducto
+      modo="crear"
+      categorias={categorias}
+      categoriaInicialId={categoriaInicialId}
+      servicio={servicio}
+      onGuardado={(creado) => onGuardado(creado)}
+      onCancelar={onVolver}
+    />
+  );
+}
+
 function ContenidoAdmin({
   ruta,
   navegar,
   franjaSuperior,
   servicioPersonal,
+  servicioMenu,
 }: {
   ruta: string;
   navegar: (nuevaRuta: string) => void;
   franjaSuperior?: ReactNode;
   servicioPersonal?: ServicioPersonal | null;
+  servicioMenu?: ServicioMenu | null;
 }) {
   const { sesion, salir } = useSesion();
   const [busqueda, setBusqueda] = useState('');
   const [avisoPersonal, setAvisoPersonal] = useState<string | null>(null);
   const [claveRecargaPersonal, setClaveRecargaPersonal] = useState(0);
   const [personasCache, setPersonasCache] = useState<Map<string, Persona>>(() => new Map());
+
+  const [avisoCarta, setAvisoCarta] = useState<string | null>(null);
+  const [claveRecargaCarta, setClaveRecargaCarta] = useState(0);
+  const [categoriaActivaCarta, setCategoriaActivaCarta] = useState<string | undefined>(undefined);
+  const [categoriasCache, setCategoriasCache] = useState<Categoria[]>([]);
+  const [productosCache, setProductosCache] = useState<Map<string, Producto>>(() => new Map());
 
   const seccionActiva = seccionDesdeRuta(ruta);
   const etiquetaActiva = ETIQUETAS_SECCION[seccionActiva] ?? 'Pedidos';
@@ -254,11 +538,27 @@ function ContenidoAdmin({
     }
   }
 
+  const esNuevoProducto = ruta === '/carta/productos/nuevo';
+  const coincidenciaEditarProducto = /^\/carta\/productos\/([^/]+)$/.exec(ruta);
+  let idEditarProducto: string | null = null;
+  let rutaProductoMalFormada = false;
+  if (coincidenciaEditarProducto && coincidenciaEditarProducto[1] !== 'nuevo') {
+    try {
+      idEditarProducto = decodeURIComponent(coincidenciaEditarProducto[1]);
+    } catch {
+      rutaProductoMalFormada = true;
+    }
+  }
+
   const rutaShell = esNuevoPersonal
     ? ['Administración', 'Personal', 'Agregar persona']
     : idEditarPersonal || rutaPersonaMalFormada
       ? ['Administración', 'Personal', 'Editar']
-      : ['Administración', etiquetaActiva];
+      : esNuevoProducto
+        ? ['Administración', 'Carta', 'Agregar producto']
+        : idEditarProducto || rutaProductoMalFormada
+          ? ['Administración', 'Carta', 'Editar']
+          : ['Administración', etiquetaActiva];
 
   const registrarPersonasCargadas = useCallback((lista: Persona[]) => {
     setPersonasCache((prev) => {
@@ -270,9 +570,22 @@ function ContenidoAdmin({
     });
   }, []);
 
+  const registrarProductosCargados = useCallback((lista: Producto[]) => {
+    setProductosCache((prev) => {
+      const mapa = new Map(prev);
+      for (const prod of lista) {
+        mapa.set(prod.id, prod);
+      }
+      return mapa;
+    });
+  }, []);
+
   const manejarNavegar = (id: string) => {
     if (id !== 'personal') {
       setAvisoPersonal(null);
+    }
+    if (id !== 'carta') {
+      setAvisoCarta(null);
     }
     navegar(`/${id}`);
   };
@@ -364,6 +677,95 @@ function ContenidoAdmin({
       );
     }
 
+    if (seccionActiva === 'carta') {
+      if (!servicioMenu) {
+        return (
+          <Tarjeta as="section" vidrio className="p-5 space-y-3">
+            <h1 className="text-xl font-semibold text-texto">Carta</h1>
+            <div
+              role="alert"
+              className="rounded-control border border-alerta bg-alerta-suave px-3 py-3 text-sm text-alerta-texto"
+            >
+              {MENSAJE_SERVICIO_NO_DISPONIBLE}
+            </div>
+          </Tarjeta>
+        );
+      }
+
+      if (esNuevoProducto) {
+        return (
+          <NuevoProductoPorRuta
+            categoriasEnCache={categoriasCache}
+            categoriaInicialId={categoriaActivaCarta}
+            servicio={servicioMenu}
+            onGuardado={(creado) => {
+              setProductosCache((prev) => new Map(prev).set(creado.id, creado));
+              setCategoriaActivaCarta(creado.categoriaId);
+              setAvisoCarta(`Agregamos ${creado.nombre} a la carta.`);
+              setClaveRecargaCarta((n) => n + 1);
+              navegar('/carta');
+            }}
+            onVolver={() => navegar('/carta')}
+          />
+        );
+      }
+
+      if (rutaProductoMalFormada) {
+        return (
+          <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+            <h1 className="text-xl font-semibold text-texto">No encontramos este producto</h1>
+            <p className="text-sm text-texto-secundario">
+              Puede que el enlace sea antiguo o que el producto ya no esté disponible.
+            </p>
+            <Boton variante="secundario" onClick={() => navegar('/carta')}>
+              Volver a la carta
+            </Boton>
+          </Tarjeta>
+        );
+      }
+
+      if (idEditarProducto) {
+        return (
+          <EditorProductoPorRuta
+            idProducto={idEditarProducto}
+            productoEnCache={productosCache.get(idEditarProducto)}
+            categoriasEnCache={categoriasCache}
+            servicio={servicioMenu}
+            onGuardado={(actualizado) => {
+              setProductosCache((prev) => new Map(prev).set(actualizado.id, actualizado));
+              setCategoriaActivaCarta(actualizado.categoriaId);
+              setAvisoCarta(`Guardamos los cambios de ${actualizado.nombre}.`);
+              setClaveRecargaCarta((n) => n + 1);
+              navegar('/carta');
+            }}
+            onVolver={() => navegar('/carta')}
+          />
+        );
+      }
+
+      return (
+        <VistaCarta
+          servicio={servicioMenu}
+          aviso={avisoCarta}
+          claveRecarga={claveRecargaCarta}
+          categoriaInicialId={categoriaActivaCarta}
+          onCategoriasCargadas={setCategoriasCache}
+          onProductosCargados={registrarProductosCargados}
+          onAgregarProducto={(catId) => {
+            setAvisoCarta(null);
+            setCategoriaActivaCarta(catId);
+            navegar('/carta/productos/nuevo');
+          }}
+          onEditarProducto={(producto) => {
+            setAvisoCarta(null);
+            setCategoriaActivaCarta(producto.categoriaId);
+            setProductosCache((prev) => new Map(prev).set(producto.id, producto));
+            navegar(`/carta/productos/${encodeURIComponent(producto.id)}`);
+          }}
+        />
+      );
+    }
+
     return (
       <Tarjeta as="section" vidrio className="p-5">
         <h1 className="text-xl font-semibold text-texto">{etiquetaActiva}</h1>
@@ -436,12 +838,14 @@ function ContenidoAdmin({
 export interface AplicacionAdminProps {
   servicio: ServicioSesion | null;
   servicioPersonal?: ServicioPersonal | null;
+  servicioMenu?: ServicioMenu | null;
   franjaSuperior?: ReactNode;
 }
 
 export function AplicacionAdmin({
   servicio,
   servicioPersonal = null,
+  servicioMenu = null,
   franjaSuperior,
 }: AplicacionAdminProps) {
   const { ruta, navegar } = useRuta();
@@ -470,6 +874,7 @@ export function AplicacionAdmin({
           navegar={navegar}
           franjaSuperior={franjaSuperior}
           servicioPersonal={servicioPersonal}
+          servicioMenu={servicioMenu}
         />
       </FlujoAcceso>
     </ProveedorSesion>
