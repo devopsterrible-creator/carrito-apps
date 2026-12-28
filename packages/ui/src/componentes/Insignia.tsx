@@ -9,8 +9,8 @@ export interface InsigniaProps extends HTMLAttributes<HTMLSpanElement> {
 const CLASES_VARIANTE: Record<VarianteInsignia, string> = {
   neutro: 'bg-superficie-sutil text-texto-secundario',
   marca: 'bg-marca-suave text-marca-texto',
-  ok: 'bg-ok-suave text-ok',
-  alerta: 'bg-alerta-suave text-alerta',
+  ok: 'bg-ok-suave text-ok-texto',
+  alerta: 'bg-alerta-suave text-alerta-texto',
   error: 'bg-error-suave text-error',
 };
 

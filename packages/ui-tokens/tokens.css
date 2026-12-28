@@ -44,8 +44,10 @@
   /* Estados semánticos. */
   --color-ok: #15803d;
   --color-ok-suave: color-mix(in srgb, var(--color-ok) 12%, var(--color-superficie));
+  --color-ok-texto: color-mix(in srgb, var(--color-ok) 75%, var(--color-texto));
   --color-alerta: #b45309;
   --color-alerta-suave: color-mix(in srgb, var(--color-alerta) 14%, var(--color-superficie));
+  --color-alerta-texto: color-mix(in srgb, var(--color-alerta) 75%, var(--color-texto));
   --color-error: #b91c1c;
   --color-error-suave: color-mix(in srgb, var(--color-error) 10%, var(--color-superficie));
 

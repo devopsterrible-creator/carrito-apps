@@ -79,7 +79,7 @@ describe('FormularioNuevoNegocio', () => {
     expect(crear).not.toHaveBeenCalled();
   });
 
-  it('CA_T01.1: muestra errores del servidor junto a su campo (RUT, slug y correo)', async () => {
+  it('CA_T01.1: muestra errores del servidor junto a su campo (RUT, slug y correo) y devuelve el foco', async () => {
     const servicio = crearServicioNegociosSimulado({ demoraMs: 0 });
     const onCreado = vi.fn();
 
@@ -100,6 +100,7 @@ describe('FormularioNuevoNegocio', () => {
       expect(document.getElementById(idError)?.textContent).toBe(
         'Ya existe un negocio con este RUT.',
       );
+      expect(document.activeElement).toBe(rut);
     });
 
     // 2. Slug duplicado ("ocupado")
@@ -111,6 +112,7 @@ describe('FormularioNuevoNegocio', () => {
       expect(document.getElementById(idError)?.textContent).toBe(
         'Esta dirección ya está ocupada. Prueba con otra.',
       );
+      expect(document.activeElement).toBe(slug);
     });
 
     // 3. Correo en uso ("ocupado@ejemplo.cl")
@@ -126,8 +128,30 @@ describe('FormularioNuevoNegocio', () => {
       expect(document.getElementById(idError)?.textContent).toBe(
         'Este correo ya tiene una cuenta.',
       );
+      expect(document.activeElement).toBe(correo);
     });
     expect(onCreado).not.toHaveBeenCalled();
+  });
+
+  it('borra el error de dirección de la carta cuando se sugiere automáticamente al escribir el local', () => {
+    render(
+      <FormularioNuevoNegocio
+        servicio={crearServicioNegociosSimulado({ demoraMs: 0 })}
+        onCreado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear negocio' }));
+    const slugInput = screen.getByLabelText('Dirección de la carta') as HTMLInputElement;
+    expect(slugInput.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(screen.getByLabelText('Nombre del local'), {
+      target: { value: 'Local Centro' },
+    });
+
+    expect(slugInput.value).toBe('local-centro');
+    expect(slugInput.getAttribute('aria-invalid')).toBeNull();
   });
 
   it('muestra rut_invalido del servidor junto al campo RUT', async () => {

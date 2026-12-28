@@ -30,13 +30,18 @@ describe('Validaciones de alta de negocio', () => {
       expect(validarRut('76.086.428-5')).toBe(true);
     });
 
-    it('rechaza RUT con dígito verificador inválido o formato incorrecto', () => {
+    it('rechaza RUT con dígito verificador inválido, más de 8 dígitos o formato incorrecto', () => {
       expect(validarRut('')).toBe(false);
       expect(validarRut('11111111-2')).toBe(false);
       expect(validarRut('12.345.678-0')).toBe(false);
       expect(validarRut('abc-1')).toBe(false);
       expect(validarRut('00000000-0')).toBe(false);
       expect(validarRut('1')).toBe(false);
+      // 9 dígitos antes del verificador, aunque el módulo 11 calce
+      expect(validarRut('111111111-8')).toBe(false);
+      expect(normalizarRut('111111111-8')).toBeNull();
+      // 8 dígitos sí es válido
+      expect(validarRut('99.999.999-9')).toBe(true);
     });
 
     it('normaliza al formato sin puntos y con guion', () => {

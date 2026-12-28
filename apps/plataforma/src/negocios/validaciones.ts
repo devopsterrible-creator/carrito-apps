@@ -26,7 +26,7 @@ export function normalizarRut(entrada: string): string | null {
   const cuerpoRaw = limpio.slice(0, -1);
   const dv = limpio.slice(-1);
   const cuerpo = cuerpoRaw.replace(/^0+/, '');
-  if (!cuerpo) return null;
+  if (!cuerpo || cuerpo.length > 8) return null;
 
   return `${cuerpo}-${dv}`;
 }

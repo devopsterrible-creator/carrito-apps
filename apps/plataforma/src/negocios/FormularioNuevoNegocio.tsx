@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Boton, CampoTexto, Tarjeta } from '@carrito/ui';
 import {
   ErrorNegocio,
@@ -73,6 +73,7 @@ export function FormularioNuevoNegocio({
 
   const enviandoRef = useRef(false);
   const slugEditadoManualRef = useRef(false);
+  const campoPorEnfocarRef = useRef<CampoFormulario | null>(null);
   const refsCampos = useRef<Record<CampoFormulario, HTMLInputElement | null>>({
     rut: null,
     razonSocial: null,
@@ -81,6 +82,14 @@ export function FormularioNuevoNegocio({
     slugLocal: null,
     correoAdministrador: null,
   });
+
+  useEffect(() => {
+    if (!enviando && campoPorEnfocarRef.current) {
+      const campo = campoPorEnfocarRef.current;
+      campoPorEnfocarRef.current = null;
+      refsCampos.current[campo]?.focus();
+    }
+  }, [enviando]);
 
   const asignarRef = (campo: CampoFormulario) => (el: HTMLInputElement | null) => {
     refsCampos.current[campo] = el;
@@ -91,10 +100,15 @@ export function FormularioNuevoNegocio({
   };
 
   const actualizarValor = (campo: CampoFormulario, valor: string) => {
+    const slugSugerido =
+      campo === 'nombreLocal' && !slugEditadoManualRef.current
+        ? sugerirSlugLocal(valor)
+        : null;
+
     setValores((prev) => {
       const siguiente = { ...prev, [campo]: valor };
-      if (campo === 'nombreLocal' && !slugEditadoManualRef.current) {
-        siguiente.slugLocal = sugerirSlugLocal(valor);
+      if (slugSugerido !== null) {
+        siguiente.slugLocal = slugSugerido;
       }
       return siguiente;
     });
@@ -104,9 +118,13 @@ export function FormularioNuevoNegocio({
     }
 
     setErrores((prev) => {
-      if (!prev[campo]) return prev;
+      const limpiarSlug = Boolean(slugSugerido) && Boolean(prev.slugLocal);
+      if (!prev[campo] && !limpiarSlug) return prev;
       const copia = { ...prev };
       delete copia[campo];
+      if (limpiarSlug) {
+        delete copia.slugLocal;
+      }
       return copia;
     });
   };
@@ -175,17 +193,17 @@ export function FormularioNuevoNegocio({
       if (error instanceof ErrorNegocio) {
         if (error.codigo === 'rut_invalido' || error.codigo === 'rut_duplicado') {
           setErrores({ rut: MENSAJES_ERROR_NEGOCIO[error.codigo] });
-          enfocarCampo('rut');
+          campoPorEnfocarRef.current = 'rut';
           return;
         }
         if (error.codigo === 'slug_duplicado') {
           setErrores({ slugLocal: MENSAJES_ERROR_NEGOCIO.slug_duplicado });
-          enfocarCampo('slugLocal');
+          campoPorEnfocarRef.current = 'slugLocal';
           return;
         }
         if (error.codigo === 'correo_en_uso') {
           setErrores({ correoAdministrador: MENSAJES_ERROR_NEGOCIO.correo_en_uso });
-          enfocarCampo('correoAdministrador');
+          campoPorEnfocarRef.current = 'correoAdministrador';
           return;
         }
       }
@@ -216,103 +234,110 @@ export function FormularioNuevoNegocio({
         ) : null}
 
         <form onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
-          <fieldset className="space-y-4 border-0 p-0 m-0">
-            <legend className="text-base font-semibold text-texto mb-1">Negocio</legend>
+          <fieldset className="border-0 p-0 m-0">
+            <legend className="text-base font-semibold text-texto mb-4">Negocio</legend>
+            <div className="space-y-4">
+              <CampoTexto
+                ref={asignarRef('rut')}
+                etiqueta="RUT"
+                name="rut"
+                placeholder="11.111.111-1"
+                tamano="md"
+                value={valores.rut}
+                error={errores.rut}
+                onChange={(e) => actualizarValor('rut', e.target.value)}
+                onBlur={() => validarAlSalir('rut')}
+                disabled={enviando}
+                required
+              />
 
-            <CampoTexto
-              ref={asignarRef('rut')}
-              etiqueta="RUT"
-              name="rut"
-              placeholder="11.111.111-1"
-              tamano="md"
-              value={valores.rut}
-              error={errores.rut}
-              onChange={(e) => actualizarValor('rut', e.target.value)}
-              onBlur={() => validarAlSalir('rut')}
-              disabled={enviando}
-              required
-            />
+              <CampoTexto
+                ref={asignarRef('razonSocial')}
+                etiqueta="Razón social"
+                name="razonSocial"
+                tamano="md"
+                value={valores.razonSocial}
+                error={errores.razonSocial}
+                onChange={(e) => actualizarValor('razonSocial', e.target.value)}
+                onBlur={() => validarAlSalir('razonSocial')}
+                disabled={enviando}
+                required
+              />
 
-            <CampoTexto
-              ref={asignarRef('razonSocial')}
-              etiqueta="Razón social"
-              name="razonSocial"
-              tamano="md"
-              value={valores.razonSocial}
-              error={errores.razonSocial}
-              onChange={(e) => actualizarValor('razonSocial', e.target.value)}
-              onBlur={() => validarAlSalir('razonSocial')}
-              disabled={enviando}
-              required
-            />
-
-            <CampoTexto
-              ref={asignarRef('nombreFantasia')}
-              etiqueta="Nombre de fantasía"
-              name="nombreFantasia"
-              tamano="md"
-              value={valores.nombreFantasia}
-              error={errores.nombreFantasia}
-              onChange={(e) => actualizarValor('nombreFantasia', e.target.value)}
-              onBlur={() => validarAlSalir('nombreFantasia')}
-              disabled={enviando}
-              required
-            />
+              <CampoTexto
+                ref={asignarRef('nombreFantasia')}
+                etiqueta="Nombre de fantasía"
+                name="nombreFantasia"
+                tamano="md"
+                value={valores.nombreFantasia}
+                error={errores.nombreFantasia}
+                onChange={(e) => actualizarValor('nombreFantasia', e.target.value)}
+                onBlur={() => validarAlSalir('nombreFantasia')}
+                disabled={enviando}
+                required
+              />
+            </div>
           </fieldset>
 
-          <fieldset className="space-y-4 border-0 p-0 m-0 pt-2 border-t border-borde">
-            <legend className="text-base font-semibold text-texto pt-4 mb-1">
-              Primer local
-            </legend>
+          <div className="border-t border-borde pt-6">
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-base font-semibold text-texto mb-4">
+                Primer local
+              </legend>
+              <div className="space-y-4">
+                <CampoTexto
+                  ref={asignarRef('nombreLocal')}
+                  etiqueta="Nombre del local"
+                  name="nombreLocal"
+                  tamano="md"
+                  value={valores.nombreLocal}
+                  error={errores.nombreLocal}
+                  onChange={(e) => actualizarValor('nombreLocal', e.target.value)}
+                  onBlur={() => validarAlSalir('nombreLocal')}
+                  disabled={enviando}
+                  required
+                />
 
-            <CampoTexto
-              ref={asignarRef('nombreLocal')}
-              etiqueta="Nombre del local"
-              name="nombreLocal"
-              tamano="md"
-              value={valores.nombreLocal}
-              error={errores.nombreLocal}
-              onChange={(e) => actualizarValor('nombreLocal', e.target.value)}
-              onBlur={() => validarAlSalir('nombreLocal')}
-              disabled={enviando}
-              required
-            />
+                <CampoTexto
+                  ref={asignarRef('slugLocal')}
+                  etiqueta="Dirección de la carta"
+                  name="slugLocal"
+                  tamano="md"
+                  value={valores.slugLocal}
+                  error={errores.slugLocal}
+                  onChange={(e) => actualizarValor('slugLocal', e.target.value)}
+                  onBlur={() => validarAlSalir('slugLocal')}
+                  disabled={enviando}
+                  required
+                />
+              </div>
+            </fieldset>
+          </div>
 
-            <CampoTexto
-              ref={asignarRef('slugLocal')}
-              etiqueta="Dirección de la carta"
-              name="slugLocal"
-              tamano="md"
-              value={valores.slugLocal}
-              error={errores.slugLocal}
-              onChange={(e) => actualizarValor('slugLocal', e.target.value)}
-              onBlur={() => validarAlSalir('slugLocal')}
-              disabled={enviando}
-              required
-            />
-          </fieldset>
-
-          <fieldset className="space-y-4 border-0 p-0 m-0 pt-2 border-t border-borde">
-            <legend className="text-base font-semibold text-texto pt-4 mb-1">
-              Administrador
-            </legend>
-
-            <CampoTexto
-              ref={asignarRef('correoAdministrador')}
-              etiqueta="Correo del administrador"
-              name="correoAdministrador"
-              type="email"
-              inputMode="email"
-              autoComplete="off"
-              tamano="md"
-              value={valores.correoAdministrador}
-              error={errores.correoAdministrador}
-              onChange={(e) => actualizarValor('correoAdministrador', e.target.value)}
-              onBlur={() => validarAlSalir('correoAdministrador')}
-              disabled={enviando}
-              required
-            />
-          </fieldset>
+          <div className="border-t border-borde pt-6">
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-base font-semibold text-texto mb-4">
+                Administrador
+              </legend>
+              <div className="space-y-4">
+                <CampoTexto
+                  ref={asignarRef('correoAdministrador')}
+                  etiqueta="Correo del administrador"
+                  name="correoAdministrador"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="off"
+                  tamano="md"
+                  value={valores.correoAdministrador}
+                  error={errores.correoAdministrador}
+                  onChange={(e) => actualizarValor('correoAdministrador', e.target.value)}
+                  onBlur={() => validarAlSalir('correoAdministrador')}
+                  disabled={enviando}
+                  required
+                />
+              </div>
+            </fieldset>
+          </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Boton type="submit" disabled={enviando}>
