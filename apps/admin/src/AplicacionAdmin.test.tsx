@@ -215,4 +215,38 @@ describe('AplicacionAdmin', () => {
       expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
     });
   });
+
+  it('trata una ruta con porcentaje mal formado (/personal/%E0) como persona no encontrada', async () => {
+    const { crearServicioPersonalSimulado } = await import('./personal/simulado');
+    const servicioPersonal = crearServicioPersonalSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/personal/%E0');
+    render(
+      <AplicacionAdmin servicio={servicioSesion} servicioPersonal={servicioPersonal} />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos a esta persona' }),
+      ).toBeTruthy();
+    });
+  });
 });

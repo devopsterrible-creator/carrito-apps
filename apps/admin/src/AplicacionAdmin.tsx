@@ -244,14 +244,19 @@ function ContenidoAdmin({
 
   const esNuevoPersonal = ruta === '/personal/nuevo';
   const coincidenciaEditar = /^\/personal\/([^/]+)$/.exec(ruta);
-  const idEditarPersonal =
-    coincidenciaEditar && coincidenciaEditar[1] !== 'nuevo'
-      ? decodeURIComponent(coincidenciaEditar[1])
-      : null;
+  let idEditarPersonal: string | null = null;
+  let rutaPersonaMalFormada = false;
+  if (coincidenciaEditar && coincidenciaEditar[1] !== 'nuevo') {
+    try {
+      idEditarPersonal = decodeURIComponent(coincidenciaEditar[1]);
+    } catch {
+      rutaPersonaMalFormada = true;
+    }
+  }
 
   const rutaShell = esNuevoPersonal
     ? ['Administración', 'Personal', 'Agregar persona']
-    : idEditarPersonal
+    : idEditarPersonal || rutaPersonaMalFormada
       ? ['Administración', 'Personal', 'Editar']
       : ['Administración', etiquetaActiva];
 
@@ -306,6 +311,20 @@ function ContenidoAdmin({
             }}
             onCancelar={() => navegar('/personal')}
           />
+        );
+      }
+
+      if (rutaPersonaMalFormada) {
+        return (
+          <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+            <h1 className="text-xl font-semibold text-texto">No encontramos a esta persona</h1>
+            <p className="text-sm text-texto-secundario">
+              Puede que el enlace sea antiguo o que el registro ya no esté disponible.
+            </p>
+            <Boton variante="secundario" onClick={() => navegar('/personal')}>
+              Volver a Personal
+            </Boton>
+          </Tarjeta>
         );
       }
 

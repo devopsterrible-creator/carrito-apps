@@ -27,6 +27,7 @@ export function DialogoCambiarPin({
 
   const guardandoRef = useRef(false);
   const pinInputRef = useRef<HTMLInputElement | null>(null);
+  const confirmacionInputRef = useRef<HTMLInputElement | null>(null);
   const errorPendienteFocoRef = useRef(false);
 
   useEffect(() => {
@@ -72,6 +73,7 @@ export function DialogoCambiarPin({
 
     if (pinNuevo !== confirmacion) {
       setError('Los PIN no coinciden.');
+      confirmacionInputRef.current?.focus();
       return;
     }
 
@@ -131,6 +133,7 @@ export function DialogoCambiarPin({
         />
 
         <CampoTexto
+          ref={confirmacionInputRef}
           etiqueta="Repetir nuevo PIN"
           name="confirmacionPin"
           type="password"

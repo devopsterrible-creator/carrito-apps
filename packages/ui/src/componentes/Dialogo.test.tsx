@@ -78,13 +78,35 @@ describe('Dialogo', () => {
     expect(document.activeElement).toBe(disparador);
   });
 
-  it('no se cierra con Escape cuando puedeCerrar es false', () => {
+  it('no se cierra con Escape cuando puedeCerrar es false y mantiene foco en el contenedor', () => {
     const onCerrar = vi.fn();
     render(<EjemploDialogo puedeCerrar={false} onCerrar={onCerrar} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Abrir diálogo' }));
+    const dialogo = screen.getByRole('dialog');
+    expect(document.activeElement).toBe(dialogo);
+
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onCerrar).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('si el foco está fuera del diálogo, Tab y Shift+Tab lo devuelven adentro', () => {
+    render(<EjemploDialogo onCerrar={vi.fn()} />);
+
+    const disparador = screen.getByRole('button', { name: 'Abrir diálogo' });
+    fireEvent.click(disparador);
+
+    const cancelar = screen.getByRole('button', { name: 'Cancelar' });
+    const aceptar = screen.getByRole('button', { name: 'Aceptar' });
+
+    // Simula foco escapado al botón detrás del diálogo o a body
+    disparador.focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(cancelar);
+
+    disparador.focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(aceptar);
   });
 });

@@ -47,14 +47,46 @@ export function ListaPersonal({
   const [reactivandoId, setReactivandoId] = useState<string | null>(null);
 
   const solicitudIdRef = useRef(0);
+  const onPersonasCargadasRef = useRef(onPersonasCargadas);
+  const reactivarFocoPendienteRef = useRef<string | null>(null);
+  const botonesReactivarRef = useRef<Map<string, HTMLButtonElement[]>>(new Map());
 
-  const actualizarLista = useCallback(
-    (lista: Persona[]) => {
-      setPersonas(lista);
-      onPersonasCargadas?.(lista);
-    },
-    [onPersonasCargadas],
-  );
+  useEffect(() => {
+    onPersonasCargadasRef.current = onPersonasCargadas;
+  }, [onPersonasCargadas]);
+
+  useEffect(() => {
+    if (personas.length > 0) {
+      onPersonasCargadasRef.current?.(personas);
+    }
+  }, [personas]);
+
+  useEffect(() => {
+    const idPendiente = reactivarFocoPendienteRef.current;
+    if (!idPendiente || personaDesactivar !== null) return;
+    const candidatos = botonesReactivarRef.current.get(idPendiente) ?? [];
+    const visible =
+      candidatos.find((btn) => btn.isConnected && btn.getClientRects().length > 0) ??
+      candidatos.find((btn) => btn.isConnected);
+    if (visible) {
+      reactivarFocoPendienteRef.current = null;
+      visible.focus();
+    }
+  }, [personas, personaDesactivar]);
+
+  const registrarBotonReactivar = (personaId: string) => (el: HTMLButtonElement | null) => {
+    const actuales = botonesReactivarRef.current.get(personaId) ?? [];
+    if (el) {
+      if (!actuales.includes(el)) {
+        botonesReactivarRef.current.set(personaId, [...actuales, el]);
+      }
+    } else {
+      botonesReactivarRef.current.set(
+        personaId,
+        actuales.filter((btn) => btn.isConnected),
+      );
+    }
+  };
 
   const cargarPrimeraPagina = useCallback(async () => {
     const idActual = solicitudIdRef.current + 1;
@@ -65,7 +97,7 @@ export function ListaPersonal({
     try {
       const pagina = await servicio.listar(undefined);
       if (solicitudIdRef.current !== idActual) return;
-      actualizarLista(pagina.elementos);
+      setPersonas(pagina.elementos);
       setSiguiente(pagina.siguiente);
     } catch (error: unknown) {
       if (solicitudIdRef.current !== idActual) return;
@@ -75,7 +107,7 @@ export function ListaPersonal({
         setCargandoInicial(false);
       }
     }
-  }, [actualizarLista, servicio]);
+  }, [servicio]);
 
   useEffect(() => {
     void cargarPrimeraPagina();
@@ -90,11 +122,7 @@ export function ListaPersonal({
     try {
       const pagina = await servicio.listar(siguiente);
       if (solicitudIdRef.current !== idActual) return;
-      setPersonas((previas) => {
-        const combinada = combinarSinDuplicados(previas, pagina.elementos);
-        onPersonasCargadas?.(combinada);
-        return combinada;
-      });
+      setPersonas((previas) => combinarSinDuplicados(previas, pagina.elementos));
       setSiguiente(pagina.siguiente);
     } catch (error: unknown) {
       if (solicitudIdRef.current !== idActual) return;
@@ -107,11 +135,9 @@ export function ListaPersonal({
   };
 
   const reemplazarPersona = (actualizada: Persona) => {
-    setPersonas((previas) => {
-      const nueva = previas.map((item) => (item.id === actualizada.id ? actualizada : item));
-      onPersonasCargadas?.(nueva);
-      return nueva;
-    });
+    setPersonas((previas) =>
+      previas.map((item) => (item.id === actualizada.id ? actualizada : item)),
+    );
   };
 
   const reactivar = async (persona: Persona) => {
@@ -127,7 +153,7 @@ export function ListaPersonal({
         correo: persona.correo,
       });
       reemplazarPersona(actualizada);
-      setAvisoLocal(`Guardamos los cambios de ${actualizada.nombre}.`);
+      setAvisoLocal(`Reactivamos a ${actualizada.nombre}.`);
     } catch (error: unknown) {
       setErrorAccion(obtenerMensajeErrorPersonal(error));
     } finally {
@@ -185,15 +211,16 @@ export function ListaPersonal({
           Desactivar
         </Boton>
       ) : (
-        <Boton
-          variante="secundario"
-          tamano="sm"
+        <button
+          ref={registrarBotonReactivar(persona.id)}
+          type="button"
           aria-label={`Reactivar a ${persona.nombre}`}
           disabled={reactivandoId === persona.id}
           onClick={() => void reactivar(persona)}
+          className="inline-flex items-center justify-center rounded-control font-medium transition-colors outline-none disabled:opacity-70 disabled:pointer-events-none cursor-pointer bg-superficie text-texto border border-borde-fuerte hover:bg-superficie-sutil focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-marca min-h-12 px-3 text-xs gap-1.5"
         >
           {reactivandoId === persona.id ? 'Guardando…' : 'Reactivar'}
-        </Boton>
+        </button>
       )}
     </div>
   );
@@ -353,7 +380,7 @@ export function ListaPersonal({
         onGuardado={(actualizada) => {
           reemplazarPersona(actualizada);
           setPersonaPin(null);
-          setAvisoLocal(`Guardamos los cambios de ${actualizada.nombre}.`);
+          setAvisoLocal(`Cambiamos el PIN de ${actualizada.nombre}.`);
         }}
         onCerrar={() => setPersonaPin(null)}
       />
@@ -362,9 +389,10 @@ export function ListaPersonal({
         persona={personaDesactivar}
         servicio={servicio}
         onDesactivado={(actualizada) => {
+          reactivarFocoPendienteRef.current = actualizada.id;
           reemplazarPersona(actualizada);
           setPersonaDesactivar(null);
-          setAvisoLocal(`Guardamos los cambios de ${actualizada.nombre}.`);
+          setAvisoLocal(`Desactivamos a ${actualizada.nombre}.`);
         }}
         onCerrar={() => setPersonaDesactivar(null)}
       />

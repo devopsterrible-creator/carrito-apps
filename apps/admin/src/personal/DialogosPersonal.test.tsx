@@ -46,6 +46,7 @@ describe('Diálogos de Personal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar PIN' }));
 
     expect(screen.getByRole('alert').textContent).toMatch(/coinciden/i);
+    expect(document.activeElement).toBe(pin2);
     expect(cambiarPin).not.toHaveBeenCalled();
 
     fireEvent.change(pin2, { target: { value: '4321' } });
@@ -91,6 +92,7 @@ describe('Diálogos de Personal', () => {
       expect(screen.getByRole('alert').textContent).toBe(
         'Debe quedar al menos una persona con el rol Administración.',
       );
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
     });
     expect(editar).toHaveBeenCalledWith('per-dueno', {
       nombre: 'Dueño Demo',

@@ -23,12 +23,21 @@ export function DialogoDesactivar({
   const [guardando, setGuardando] = useState(false);
   const guardandoRef = useRef(false);
   const botonCancelarRef = useRef<HTMLButtonElement | null>(null);
+  const errorPendienteFocoRef = useRef(false);
 
   useEffect(() => {
     setError(null);
     setGuardando(false);
     guardandoRef.current = false;
+    errorPendienteFocoRef.current = false;
   }, [persona]);
+
+  useEffect(() => {
+    if (!guardando && errorPendienteFocoRef.current) {
+      errorPendienteFocoRef.current = false;
+      botonCancelarRef.current?.focus();
+    }
+  }, [guardando]);
 
   const cerrarLimpio = () => {
     if (guardandoRef.current) return;
@@ -52,6 +61,7 @@ export function DialogoDesactivar({
       onDesactivado(actualizada);
     } catch (err: unknown) {
       setError(obtenerMensajeErrorPersonal(err));
+      errorPendienteFocoRef.current = true;
     } finally {
       guardandoRef.current = false;
       setGuardando(false);

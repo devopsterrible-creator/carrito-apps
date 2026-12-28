@@ -16,21 +16,19 @@ export interface DialogoProps {
   abierto: boolean;
   titulo: string;
   onCerrar: () => void;
-  /** Cuando es `false` (por ejemplo, mientras guarda), bloquea cierre por Escape o fondo. */
+  /** Cuando es `false` (por ejemplo, mientras guarda), bloquea cierre por Escape o fondo y mantiene foco en el contenedor. */
   puedeCerrar?: boolean;
   enfocarInicialRef?: RefObject<HTMLElement | null>;
-  vidrio?: boolean;
   children: ReactNode;
 }
 
-/** Diálogo modal accesible con foco atrapado, cierre por Escape y devolución de foco. */
+/** Diálogo modal accesible de superficie sólida con foco atrapado, cierre por Escape y devolución de foco. */
 export function Dialogo({
   abierto,
   titulo,
   onCerrar,
   puedeCerrar = true,
   enfocarInicialRef,
-  vidrio = true,
   children,
 }: DialogoProps) {
   const idTitulo = useId();
@@ -45,6 +43,11 @@ export function Dialogo({
   }, [onCerrar, puedeCerrar]);
 
   useEffect(() => {
+    if (!abierto || puedeCerrar) return;
+    contenedorRef.current?.focus();
+  }, [abierto, puedeCerrar]);
+
+  useEffect(() => {
     if (!abierto) return;
 
     elementoPrevioRef.current =
@@ -52,7 +55,9 @@ export function Dialogo({
 
     const contenedor = contenedorRef.current;
     if (contenedor) {
-      if (enfocarInicialRef?.current) {
+      if (!puedeCerrarRef.current) {
+        contenedor.focus();
+      } else if (enfocarInicialRef?.current) {
         enfocarInicialRef.current.focus();
       } else {
         const enfocables = obtenerElementosEnfocables(contenedor);
@@ -74,14 +79,30 @@ export function Dialogo({
       }
       if (evento.key !== 'Tab' || !contenedorRef.current) return;
 
-      const enfocables = obtenerElementosEnfocables(contenedorRef.current);
-      if (enfocables.length === 0) {
+      const actual = contenedorRef.current;
+      if (!puedeCerrarRef.current) {
         evento.preventDefault();
+        actual.focus();
         return;
       }
+
+      const enfocables = obtenerElementosEnfocables(actual);
+      if (enfocables.length === 0) {
+        evento.preventDefault();
+        actual.focus();
+        return;
+      }
+
       const primero = enfocables[0];
       const ultimo = enfocables[enfocables.length - 1];
       const activo = document.activeElement;
+      const focoFuera = !activo || !actual.contains(activo);
+
+      if (focoFuera) {
+        evento.preventDefault();
+        (evento.shiftKey ? ultimo : primero).focus();
+        return;
+      }
 
       if (evento.shiftKey && activo === primero) {
         evento.preventDefault();
@@ -105,10 +126,6 @@ export function Dialogo({
 
   if (!abierto) return null;
 
-  const clasesSuperficie = vidrio
-    ? 'superficie-vidrio border border-borde'
-    : 'bg-superficie border-2 border-borde-fuerte';
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-texto/50 p-4"
@@ -124,7 +141,7 @@ export function Dialogo({
         aria-modal="true"
         aria-labelledby={idTitulo}
         tabIndex={-1}
-        className={`w-full max-w-md rounded-tarjeta p-5 sm:p-6 text-texto space-y-4 outline-none ${clasesSuperficie}`}
+        className="w-full max-w-md rounded-tarjeta bg-superficie border border-borde shadow-panel p-5 sm:p-6 text-texto space-y-4 outline-none"
       >
         <h2 id={idTitulo} className="text-lg font-semibold text-texto">
           {titulo}
