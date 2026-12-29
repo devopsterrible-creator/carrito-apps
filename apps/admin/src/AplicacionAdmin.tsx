@@ -30,11 +30,14 @@ import {
   type ServicioPersonal,
 } from './personal';
 import {
+  FormularioGrupoOpciones,
   FormularioProducto,
   VistaCarta,
+  VistaOpciones,
   cargarTodasPaginas,
   obtenerMensajeErrorMenu,
   type Categoria,
+  type GrupoOpciones,
   type Producto,
   type ServicioMenu,
 } from './menu';
@@ -459,6 +462,128 @@ function NuevoProductoPorRuta({
   );
 }
 
+function EditorGrupoPorRuta({
+  idGrupo,
+  grupoEnCache,
+  servicio,
+  onGuardado,
+  onVolver,
+}: {
+  idGrupo: string;
+  grupoEnCache?: GrupoOpciones;
+  servicio: ServicioMenu;
+  onGuardado: (grupo: GrupoOpciones) => void;
+  onVolver: () => void;
+}) {
+  const [grupo, setGrupo] = useState<GrupoOpciones | null>(grupoEnCache ?? null);
+  const [buscando, setBuscando] = useState(!grupoEnCache);
+  const [noEncontrado, setNoEncontrado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reintentoTick, setReintentoTick] = useState(0);
+
+  useEffect(() => {
+    let activo = true;
+    const ejecutar = async () => {
+      if (grupoEnCache && grupoEnCache.id === idGrupo) {
+        setGrupo(grupoEnCache);
+        setBuscando(false);
+        setNoEncontrado(false);
+        setError(null);
+        return;
+      }
+
+      setBuscando(true);
+      setNoEncontrado(false);
+      setError(null);
+
+      try {
+        let cursor: string | undefined;
+        for (;;) {
+          const pagina = await servicio.listarGrupos(cursor);
+          if (!activo) return;
+          const encontrado = pagina.elementos.find((item) => item.id === idGrupo);
+          if (encontrado) {
+            setGrupo(encontrado);
+            return;
+          }
+          if (!pagina.siguiente) {
+            setNoEncontrado(true);
+            return;
+          }
+          cursor = pagina.siguiente;
+        }
+      } catch (err: unknown) {
+        if (!activo) return;
+        setError(obtenerMensajeErrorMenu(err));
+      } finally {
+        if (activo) setBuscando(false);
+      }
+    };
+
+    void ejecutar();
+    return () => {
+      activo = false;
+    };
+  }, [grupoEnCache, idGrupo, reintentoTick, servicio]);
+
+  if (buscando) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-2 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <p role="status" className="text-sm text-texto-secundario">
+          Cargando grupo…
+        </p>
+      </Tarjeta>
+    );
+  }
+
+  if (error) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">Carta</h1>
+        <div
+          role="alert"
+          className="rounded-control border border-error bg-error-suave px-3 py-3 text-sm text-error"
+        >
+          {error}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Boton variante="secundario" onClick={() => setReintentoTick((n) => n + 1)}>
+            Reintentar
+          </Boton>
+          <Boton variante="fantasma" onClick={onVolver}>
+            Volver a Opciones
+          </Boton>
+        </div>
+      </Tarjeta>
+    );
+  }
+
+  if (noEncontrado || !grupo) {
+    return (
+      <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+        <h1 className="text-xl font-semibold text-texto">No encontramos este grupo</h1>
+        <p className="text-sm text-texto-secundario">
+          Puede que el enlace sea antiguo o que el grupo ya no esté disponible.
+        </p>
+        <Boton variante="secundario" onClick={onVolver}>
+          Volver a Opciones
+        </Boton>
+      </Tarjeta>
+    );
+  }
+
+  return (
+    <FormularioGrupoOpciones
+      modo="editar"
+      grupoInicial={grupo}
+      servicio={servicio}
+      onGuardado={(actualizado) => onGuardado(actualizado)}
+      onCancelar={onVolver}
+    />
+  );
+}
+
 function ContenidoAdmin({
   ruta,
   navegar,
@@ -484,6 +609,11 @@ function ContenidoAdmin({
   const [categoriaActivaCarta, setCategoriaActivaCarta] = useState<string | undefined>(undefined);
   const [categoriasCache, setCategoriasCache] = useState<Categoria[]>([]);
   const [productosCache, setProductosCache] = useState<Map<string, Producto>>(() => new Map());
+
+  const [avisoOpciones, setAvisoOpciones] = useState<string | null>(null);
+  const [claveRecargaOpciones, setClaveRecargaOpciones] = useState(0);
+  const [claveFocoTituloOpciones, setClaveFocoTituloOpciones] = useState(0);
+  const [gruposCache, setGruposCache] = useState<Map<string, GrupoOpciones>>(() => new Map());
 
   const seccionActiva = seccionDesdeRuta(ruta);
   const etiquetaActiva = ETIQUETAS_SECCION[seccionActiva] ?? 'Pedidos';
@@ -514,6 +644,19 @@ function ContenidoAdmin({
     }
   }
 
+  const esVistaOpciones = ruta === '/carta/opciones';
+  const esNuevoGrupo = ruta === '/carta/opciones/nuevo';
+  const coincidenciaEditarGrupo = /^\/carta\/opciones\/([^/]+)$/.exec(ruta);
+  let idEditarGrupo: string | null = null;
+  let rutaGrupoMalFormada = false;
+  if (coincidenciaEditarGrupo && coincidenciaEditarGrupo[1] !== 'nuevo') {
+    try {
+      idEditarGrupo = decodeURIComponent(coincidenciaEditarGrupo[1]);
+    } catch {
+      rutaGrupoMalFormada = true;
+    }
+  }
+
   const rutaShell = esNuevoPersonal
     ? ['Administración', 'Personal', 'Agregar persona']
     : idEditarPersonal || rutaPersonaMalFormada
@@ -522,7 +665,13 @@ function ContenidoAdmin({
         ? ['Administración', 'Carta', 'Agregar producto']
         : idEditarProducto || rutaProductoMalFormada
           ? ['Administración', 'Carta', 'Editar']
-          : ['Administración', etiquetaActiva];
+          : esNuevoGrupo
+            ? ['Administración', 'Carta', 'Opciones', 'Agregar grupo']
+            : idEditarGrupo || rutaGrupoMalFormada
+              ? ['Administración', 'Carta', 'Opciones', 'Editar']
+              : esVistaOpciones
+                ? ['Administración', 'Carta', 'Opciones']
+                : ['Administración', etiquetaActiva];
 
   const registrarPersonasCargadas = useCallback((lista: Persona[]) => {
     setPersonasCache((prev) => {
@@ -544,12 +693,32 @@ function ContenidoAdmin({
     });
   }, []);
 
+  const registrarGruposCargados = useCallback((lista: GrupoOpciones[]) => {
+    setGruposCache((prev) => {
+      const mapa = new Map(prev);
+      for (const grupo of lista) {
+        mapa.set(grupo.id, grupo);
+      }
+      return mapa;
+    });
+  }, []);
+
+  const navegarPestanaCarta = useCallback(
+    (destino: string) => {
+      setAvisoCarta(null);
+      setAvisoOpciones(null);
+      navegar(destino);
+    },
+    [navegar],
+  );
+
   const manejarNavegar = (id: string) => {
     if (id !== 'personal') {
       setAvisoPersonal(null);
     }
     if (id !== 'carta') {
       setAvisoCarta(null);
+      setAvisoOpciones(null);
     }
     navegar(`/${id}`);
   };
@@ -709,6 +878,77 @@ function ContenidoAdmin({
         );
       }
 
+      if (esNuevoGrupo) {
+        return (
+          <FormularioGrupoOpciones
+            modo="crear"
+            servicio={servicioMenu}
+            onGuardado={(creado) => {
+              setGruposCache((prev) => new Map(prev).set(creado.id, creado));
+              setAvisoOpciones(`Agregamos el grupo ${creado.nombre}.`);
+              setClaveRecargaOpciones((n) => n + 1);
+              setClaveFocoTituloOpciones((n) => n + 1);
+              navegar('/carta/opciones');
+            }}
+            onCancelar={() => navegar('/carta/opciones')}
+          />
+        );
+      }
+
+      if (rutaGrupoMalFormada) {
+        return (
+          <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+            <h1 className="text-xl font-semibold text-texto">No encontramos este grupo</h1>
+            <p className="text-sm text-texto-secundario">
+              Puede que el enlace sea antiguo o que el grupo ya no esté disponible.
+            </p>
+            <Boton variante="secundario" onClick={() => navegar('/carta/opciones')}>
+              Volver a Opciones
+            </Boton>
+          </Tarjeta>
+        );
+      }
+
+      if (idEditarGrupo) {
+        return (
+          <EditorGrupoPorRuta
+            idGrupo={idEditarGrupo}
+            grupoEnCache={gruposCache.get(idEditarGrupo)}
+            servicio={servicioMenu}
+            onGuardado={(actualizado) => {
+              setGruposCache((prev) => new Map(prev).set(actualizado.id, actualizado));
+              setAvisoOpciones(`Guardamos los cambios de ${actualizado.nombre}.`);
+              setClaveRecargaOpciones((n) => n + 1);
+              setClaveFocoTituloOpciones((n) => n + 1);
+              navegar('/carta/opciones');
+            }}
+            onVolver={() => navegar('/carta/opciones')}
+          />
+        );
+      }
+
+      if (esVistaOpciones) {
+        return (
+          <VistaOpciones
+            servicio={servicioMenu}
+            aviso={avisoOpciones}
+            claveRecarga={claveRecargaOpciones}
+            claveFocoTitulo={claveFocoTituloOpciones}
+            onGruposCargados={registrarGruposCargados}
+            onNavegarPestana={navegarPestanaCarta}
+            onAgregarGrupo={() => {
+              setAvisoOpciones(null);
+              navegar('/carta/opciones/nuevo');
+            }}
+            onEditarGrupo={(grupo) => {
+              setAvisoOpciones(null);
+              setGruposCache((prev) => new Map(prev).set(grupo.id, grupo));
+              navegar(`/carta/opciones/${encodeURIComponent(grupo.id)}`);
+            }}
+          />
+        );
+      }
+
       return (
         <VistaCarta
           servicio={servicioMenu}
@@ -718,6 +958,7 @@ function ContenidoAdmin({
           categoriaInicialId={categoriaActivaCarta}
           onCategoriasCargadas={setCategoriasCache}
           onProductosCargados={registrarProductosCargados}
+          onNavegarPestana={navegarPestanaCarta}
           onAgregarProducto={(catId) => {
             setAvisoCarta(null);
             setCategoriaActivaCarta(catId);

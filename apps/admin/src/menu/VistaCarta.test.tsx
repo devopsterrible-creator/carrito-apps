@@ -79,6 +79,11 @@ describe('VistaCarta', () => {
       ordenarProductos: vi.fn(),
       cambiarDisponibilidadProducto: vi.fn(),
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -132,6 +137,11 @@ describe('VistaCarta', () => {
       ordenarProductos: vi.fn(),
       cambiarDisponibilidadProducto,
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -186,6 +196,11 @@ describe('VistaCarta', () => {
         throw new ErrorMenu('sin_conexion');
       }),
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -231,6 +246,11 @@ describe('VistaCarta', () => {
       ordenarProductos,
       cambiarDisponibilidadProducto: vi.fn(),
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -277,6 +297,11 @@ describe('VistaCarta', () => {
       ordenarProductos: vi.fn(),
       cambiarDisponibilidadProducto: vi.fn(),
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -345,6 +370,11 @@ describe('VistaCarta', () => {
       ordenarProductos: vi.fn(),
       cambiarDisponibilidadProducto,
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -428,6 +458,11 @@ describe('VistaCarta', () => {
       ordenarProductos,
       cambiarDisponibilidadProducto: vi.fn(),
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(
@@ -512,6 +547,11 @@ describe('VistaCarta', () => {
       ordenarProductos,
       cambiarDisponibilidadProducto: vi.fn(async () => undefined),
       subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
     };
 
     render(

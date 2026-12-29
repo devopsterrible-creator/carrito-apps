@@ -2,6 +2,7 @@
 export {
   Acordeon,
   Boton,
+  CampoPrecio,
   CampoTexto,
   Casilla,
   Dialogo,
@@ -10,6 +11,7 @@ export {
   Tarjeta,
   type AcordeonProps,
   type BotonProps,
+  type CampoPrecioProps,
   type CampoTextoProps,
   type CasillaProps,
   type DialogoProps,

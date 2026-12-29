@@ -322,4 +322,87 @@ describe('AplicacionAdmin', () => {
       expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
     });
   });
+
+  it('navega entre pestañas Productos y Opciones, busca grupos en páginas y maneja ruta mal formada', async () => {
+    const { crearServicioMenuSimulado } = await import('./menu/simulado');
+    const servicioMenu = crearServicioMenuSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/carta');
+    const { unmount } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+
+    const tabProductos = await screen.findByRole('link', { name: 'Productos' });
+    const tabOpciones = screen.getByRole('link', { name: 'Opciones' });
+    expect(tabProductos.getAttribute('aria-current')).toBe('page');
+    expect(tabOpciones.getAttribute('aria-current')).toBeNull();
+
+    fireEvent.click(tabOpciones);
+    expect(window.location.pathname).toBe('/carta/opciones');
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Opciones' }).getAttribute('aria-current')).toBe('page');
+      expect(screen.getByText('Tamaño')).toBeTruthy();
+    });
+
+    // Navegar a crear grupo, guardar y comprobar aviso + foco en h1
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar grupo' }));
+    expect(window.location.pathname).toBe('/carta/opciones/nuevo');
+    fireEvent.change(screen.getByLabelText('Nombre del grupo'), {
+      target: { value: 'Extras Prueba' },
+    });
+    fireEvent.change(screen.getByLabelText('Nombre de opción 1'), {
+      target: { value: 'Extra Uno' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear grupo' }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/carta/opciones');
+      expect(screen.getByRole('status').textContent).toBe(
+        'Agregamos el grupo Extras Prueba.',
+      );
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: 'Carta' }),
+      );
+    });
+    unmount();
+
+    // Entrada directa a un grupo en la página 2
+    window.history.replaceState(null, '', '/carta/opciones/grp-12');
+    const { unmount: unmount2 } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Editar Grupo Extra 12' }),
+      ).toBeTruthy();
+    });
+    unmount2();
+
+    // Ruta mal formada
+    window.history.replaceState(null, '', '/carta/opciones/%E0');
+    render(<AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos este grupo' }),
+      ).toBeTruthy();
+    });
+  });
 });
