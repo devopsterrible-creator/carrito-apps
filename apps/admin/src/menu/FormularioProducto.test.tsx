@@ -41,6 +41,11 @@ function crearServicioStub(sobreescribir: Partial<ServicioMenu> = {}): ServicioM
     ordenarProductos: vi.fn(),
     cambiarDisponibilidadProducto: vi.fn(),
     subirFoto: vi.fn(async () => ({ fotoUrl: 'data:image/webp;base64,AAA=' })),
+    listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+    crearGrupo: vi.fn(),
+    editarGrupo: vi.fn(),
+    cambiarDisponibilidadOpcion: vi.fn(),
+    guardarGruposDeProducto: vi.fn(async () => undefined),
     ...sobreescribir,
   };
 }
@@ -299,6 +304,235 @@ describe('FormularioProducto', () => {
 
     await waitFor(() => {
       expect(inputFoto.value).toBe('');
+    });
+  });
+
+  it('muestra vista previa de precio con grupos y si fallan los grupos ofrece Reintentar opciones sin duplicar producto', async () => {
+    const grupos = [
+      {
+        id: 'grp-tamano',
+        nombre: 'Tamaño',
+        minSeleccion: 1,
+        maxSeleccion: 1,
+        opciones: [
+          { id: 'op-g', nombre: 'Grande', precioExtraClp: 1000, disponible: true },
+        ],
+      },
+    ];
+
+    const guardarGruposDeProducto = vi
+      .fn()
+      .mockRejectedValueOnce(new ErrorMenu('sin_conexion'))
+      .mockResolvedValueOnce(undefined);
+
+    const servicio = crearServicioStub({
+      listarGrupos: vi.fn(async () => ({ elementos: grupos, siguiente: null })),
+      guardarGruposDeProducto,
+    });
+    const onGuardado = vi.fn();
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={onGuardado}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Completo italiano' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '6700' } });
+
+    const casillaTamano = await screen.findByRole('checkbox', { name: /Tamaño/ });
+    fireEvent.click(casillaTamano);
+
+    // Vista previa del precio final
+    expect(screen.getByText('Así lo verá tu cliente')).toBeTruthy();
+    expect(
+      screen.getByText('Completo italiano $6.700 + Grande $1.000 = $7.700'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar producto' }));
+
+    await waitFor(() => {
+      expect(servicio.crearProducto).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Guardamos el producto, pero no sus opciones.',
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar opciones' }));
+    await waitFor(() => {
+      expect(guardarGruposDeProducto).toHaveBeenCalledTimes(2);
+      expect(servicio.crearProducto).toHaveBeenCalledTimes(1);
+      expect(onGuardado).toHaveBeenCalledWith(
+        expect.objectContaining({ gruposIds: ['grp-tamano'] }),
+        true,
+      );
+    });
+  });
+
+  it('conserva el foco en la casilla del mismo grupo al marcar y desmarcar', async () => {
+    const grupos = [
+      {
+        id: 'grp-tamano',
+        nombre: 'Tamaño',
+        minSeleccion: 1,
+        maxSeleccion: 1,
+        opciones: [
+          { id: 'op-g', nombre: 'Grande', precioExtraClp: 1000, disponible: true },
+        ],
+      },
+      {
+        id: 'grp-sin',
+        nombre: 'Sin',
+        minSeleccion: 0,
+        maxSeleccion: 2,
+        opciones: [
+          { id: 'op-s', nombre: 'Sin mayo', precioExtraClp: 0, disponible: true },
+        ],
+      },
+    ];
+    const servicio = crearServicioStub({
+      listarGrupos: vi.fn(async () => ({ elementos: grupos, siguiente: null })),
+    });
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    const casillaSin = await screen.findByRole('checkbox', { name: /Sin/ });
+    casillaSin.focus();
+    fireEvent.click(casillaSin);
+
+    await waitFor(() => {
+      const casillaMarcada = screen.getByRole('checkbox', { name: /Sin/ });
+      expect((casillaMarcada as HTMLInputElement).checked).toBe(true);
+      expect(document.activeElement).toBe(casillaMarcada);
+    });
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Sin/ }));
+    await waitFor(() => {
+      const casillaDesmarcada = screen.getByRole('checkbox', { name: /Sin/ });
+      expect((casillaDesmarcada as HTMLInputElement).checked).toBe(false);
+      expect(document.activeElement).toBe(casillaDesmarcada);
+    });
+  });
+
+  it('en vista previa muestra mensaje si no hay precio válido y sí calcula cuando el precio es 0', async () => {
+    const grupos = [
+      {
+        id: 'grp-tamano',
+        nombre: 'Tamaño',
+        minSeleccion: 1,
+        maxSeleccion: 1,
+        opciones: [
+          { id: 'op-g', nombre: 'Grande', precioExtraClp: 1000, disponible: true },
+        ],
+      },
+    ];
+    const servicio = crearServicioStub({
+      listarGrupos: vi.fn(async () => ({ elementos: grupos, siguiente: null })),
+    });
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Completo' },
+    });
+    const casillaTamano = await screen.findByRole('checkbox', { name: /Tamaño/ });
+    fireEvent.click(casillaTamano);
+
+    expect(screen.getByText('Ingresa el precio para ver un ejemplo.')).toBeTruthy();
+    expect(screen.queryByText(/Completo \$0/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '0' } });
+    expect(screen.getByText('Completo $0 + Grande $1.000 = $1.000')).toBeTruthy();
+  });
+
+  it('conserva al final un id de grupo que no vino en la lista al reordenar los demás', async () => {
+    const grupos = [
+      {
+        id: 'grp-tamano',
+        nombre: 'Tamaño',
+        minSeleccion: 1,
+        maxSeleccion: 1,
+        opciones: [
+          { id: 'op-g', nombre: 'Grande', precioExtraClp: 1000, disponible: true },
+        ],
+      },
+      {
+        id: 'grp-agregados',
+        nombre: 'Agregados',
+        minSeleccion: 0,
+        maxSeleccion: 3,
+        opciones: [
+          { id: 'op-p', nombre: 'Palta', precioExtraClp: 800, disponible: true },
+        ],
+      },
+    ];
+    const guardarGruposDeProducto = vi.fn(async () => undefined);
+    const servicio = crearServicioStub({
+      listarGrupos: vi.fn(async () => ({ elementos: grupos, siguiente: null })),
+      guardarGruposDeProducto,
+    });
+    const producto: Producto = {
+      id: 'prod-1',
+      categoriaId: 'cat-1',
+      tipo: 'producto',
+      nombre: 'Completo italiano',
+      descripcion: null,
+      descripcionContenido: null,
+      precioClp: 6700,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: ['grp-tamano', 'grp-agregados', 'grp-desconocido'],
+    };
+
+    render(
+      <FormularioProducto
+        modo="editar"
+        categorias={CATEGORIAS}
+        productoInicial={producto}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    const agarreTamano = await screen.findByRole('button', {
+      name: /Mover Tamaño, posición 1 de 2/i,
+    });
+    fireEvent.keyDown(agarreTamano, { key: 'ArrowDown' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => {
+      expect(guardarGruposDeProducto).toHaveBeenCalledWith('prod-1', [
+        'grp-agregados',
+        'grp-tamano',
+        'grp-desconocido',
+      ]);
     });
   });
 });

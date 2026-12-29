@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -78,7 +79,7 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
   const listenersActivosRef = useRef<(() => void) | null>(null);
   const estadoArrastreRef = useRef<EstadoArrastre<T> | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onReordenarLocalRef.current = onReordenarLocal;
     onConfirmarOrdenRef.current = onConfirmarOrden;
     onAnunciarRef.current = onAnunciar;
@@ -167,7 +168,7 @@ export function useOrdenPuntero<T extends { id: string; nombre: string }>({
   // - Fuera del arrastre, simplemente refleja `items`.
   // - Durante el arrastre, la lista de trabajo pertenece al arrastre:
   //   solo se detecta cuándo React pintó el último cambio o si cambió desde afuera.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const arrastre = estadoArrastreRef.current;
     if (!arrastre) {
       itemsRef.current = items;

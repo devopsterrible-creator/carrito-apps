@@ -2,6 +2,7 @@ import { GripVertical, Image, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Boton, Insignia, Interruptor, Tarjeta, formatearPrecioClp } from '@carrito/ui';
 import { DialogoCategoria } from './DialogoCategoria';
+import { PestanasCarta } from './PestanasCarta';
 import {
   ErrorMenu,
   cargarTodasPaginas,
@@ -10,6 +11,7 @@ import {
   type Producto,
   type ServicioMenu,
 } from './tipos';
+import { useDisponibilidadCola } from './useDisponibilidadCola';
 import { useOrdenPuntero } from './useOrdenPuntero';
 
 export interface VistaCartaProps {
@@ -20,6 +22,7 @@ export interface VistaCartaProps {
   categoriaInicialId?: string | null;
   onProductosCargados?: (productos: Producto[]) => void;
   onCategoriasCargadas?: (categorias: Categoria[]) => void;
+  onNavegarPestana?: (ruta: string) => void;
   onAgregarProducto: (categoriaId?: string) => void;
   onEditarProducto: (producto: Producto) => void;
 }
@@ -44,6 +47,7 @@ export function VistaCarta({
   categoriaInicialId,
   onProductosCargados,
   onCategoriasCargadas,
+  onNavegarPestana,
   onAgregarProducto,
   onEditarProducto,
 }: VistaCartaProps) {
@@ -84,11 +88,23 @@ export function VistaCarta({
     >
   >(new Map());
 
-  // Colas serializadas por producto para el interruptor de disponibilidad
-  const colasDispRef = useRef<
-    Map<string, { enCurso: boolean; pendiente: boolean | null }>
-  >(new Map());
-  const disponibilidadConfirmadaRef = useRef<Map<string, boolean>>(new Map());
+  const { registrarConfirmado: registrarProductoConfirmado, alternar: alternarProducto } =
+    useDisponibilidadCola({
+      ejecutarCambio: (productoId, disponible) =>
+        servicio.cambiarDisponibilidadProducto(productoId, disponible),
+      aplicarLocal: (productoId, disponible) => {
+        setTodosProductosCategoria((previos) =>
+          previos.map((item) =>
+            item.id === productoId ? { ...item, disponible } : item,
+          ),
+        );
+      },
+      onError: (mensaje) => setErrorAccion(mensaje),
+      onInicio: () => {
+        setErrorAccion(null);
+        setAvisoLocal(null);
+      },
+    });
 
   useEffect(() => {
     categoriaActivaIdRef.current = categoriaActivaId;
@@ -182,7 +198,7 @@ export function VistaCarta({
           });
         }
         for (const item of lista) {
-          disponibilidadConfirmadaRef.current.set(item.id, item.disponible);
+          registrarProductoConfirmado(item.id, item.disponible);
         }
         setTodosProductosCategoria(lista);
       } catch (error: unknown) {
@@ -194,7 +210,7 @@ export function VistaCarta({
         }
       }
     },
-    [servicio],
+    [registrarProductoConfirmado, servicio],
   );
 
   useEffect(() => {
@@ -318,56 +334,8 @@ export function VistaCarta({
     onAnunciar: setAnuncioOrden,
   });
 
-  const alternarDisponibilidad = async (producto: Producto, disponible: boolean) => {
-    setErrorAccion(null);
-    setAvisoLocal(null);
-
-    if (!disponibilidadConfirmadaRef.current.has(producto.id)) {
-      disponibilidadConfirmadaRef.current.set(producto.id, producto.disponible);
-    }
-
-    // Actualización optimista inmediata
-    setTodosProductosCategoria((previos) =>
-      previos.map((item) => (item.id === producto.id ? { ...item, disponible } : item)),
-    );
-
-    let cola = colasDispRef.current.get(producto.id);
-    if (!cola) {
-      cola = { enCurso: false, pendiente: null };
-      colasDispRef.current.set(producto.id, cola);
-    }
-    cola.pendiente = disponible;
-    if (cola.enCurso) return;
-
-    cola.enCurso = true;
-    try {
-      while (cola.pendiente !== null) {
-        const valor = cola.pendiente;
-        cola.pendiente = null;
-        try {
-          await servicio.cambiarDisponibilidadProducto(producto.id, valor);
-          // Cada respuesta correcta actualiza el confirmado aunque exista un cambio más nuevo.
-          disponibilidadConfirmadaRef.current.set(producto.id, valor);
-        } catch (error: unknown) {
-          // Solo si no hay un toque más nuevo, revierte al último estado confirmado.
-          if (cola.pendiente === null) {
-            const confirmado =
-              disponibilidadConfirmadaRef.current.get(producto.id) ?? producto.disponible;
-            setTodosProductosCategoria((previos) =>
-              previos.map((item) =>
-                item.id === producto.id ? { ...item, disponible: confirmado } : item,
-              ),
-            );
-            setErrorAccion(
-              `No pudimos cambiar la disponibilidad de ${producto.nombre}. ${obtenerMensajeErrorMenu(error)}`,
-            );
-          }
-        }
-      }
-    } finally {
-      cola.enCurso = false;
-    }
-  };
+  const alternarDisponibilidad = (producto: Producto, disponible: boolean) =>
+    alternarProducto(producto.id, producto.nombre, producto.disponible, disponible);
 
   const seleccionarCategoria = (categoriaId: string) => {
     setCategoriaActivaId(categoriaId);
@@ -418,6 +386,10 @@ export function VistaCarta({
           </Boton>
         </div>
       </div>
+
+      {onNavegarPestana ? (
+        <PestanasCarta activa="productos" onNavegar={onNavegarPestana} />
+      ) : null}
 
       <p className="text-sm text-texto-secundario">
         Oculto no aparece en la carta. Agotado es solo por ahora.

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useOrdenPuntero } from './useOrdenPuntero';
 
@@ -287,5 +287,60 @@ describe('useOrdenPuntero', () => {
     // Soltar después no debe guardar nada
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, clientY: 140 }));
     expect(onConfirmar).not.toHaveBeenCalled();
+  });
+
+  it('usa el orden recién cargado en un useLayoutEffect posterior al hook', () => {
+    const onConfirmar = vi.fn();
+    let cargar!: (lista: ItemDemo[]) => void;
+
+    function ArnesCargaInmediata() {
+      const [items, setItems] = useState<ItemDemo[]>([]);
+      cargar = setItems;
+      const orden = useOrdenPuntero({
+        items,
+        onReordenarLocal: setItems,
+        onConfirmarOrden: onConfirmar,
+        onAnunciar: vi.fn(),
+      });
+
+      useLayoutEffect(() => {
+        if (items.length === 2) {
+          const boton = document.querySelector<HTMLButtonElement>(
+            'button[aria-label="Mover Uno"]',
+          );
+          if (boton) {
+            fireEvent.keyDown(boton, { key: 'ArrowDown' });
+          }
+        }
+      }, [items]);
+
+      return (
+        <ul>
+          {items.map((item, idx) => (
+            <li key={item.id} ref={orden.registrarFila(item.id)}>
+              <button
+                ref={orden.registrarBoton(item.id)}
+                type="button"
+                aria-label={`Mover ${item.nombre}`}
+                {...orden.obtenerPropsAgarre(idx)}
+              >
+                Agarre
+              </button>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    render(<ArnesCargaInmediata />);
+    act(() => {
+      cargar([
+        { id: 'a', nombre: 'Uno' },
+        { id: 'b', nombre: 'Dos' },
+      ]);
+    });
+
+    expect(onConfirmar).toHaveBeenCalledTimes(1);
+    expect(onConfirmar).toHaveBeenCalledWith(['b', 'a']);
   });
 });

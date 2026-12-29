@@ -3,11 +3,14 @@ import { TAMANO_MAXIMO_FOTO_BYTES, blobADataUrl, validarTipoFoto } from '../foto
 import {
   ErrorMenu,
   type CambioCategoria,
+  type CambioGrupoOpciones,
   type CambioProducto,
   type Categoria,
   type FiltrosProductos,
   type FotoGuardada,
+  type GrupoOpciones,
   type PaginaCategorias,
+  type PaginaGruposOpciones,
   type PaginaProductos,
   type Producto,
   type ServicioMenu,
@@ -40,6 +43,91 @@ function crearCategoriasIniciales(): Categoria[] {
   ];
 }
 
+function crearGruposIniciales(): GrupoOpciones[] {
+  const grupos: GrupoOpciones[] = [
+    {
+      id: 'grp-1',
+      nombre: 'Tamaño',
+      minSeleccion: 1,
+      maxSeleccion: 1,
+      opciones: [
+        { id: 'op-1-1', nombre: 'Normal', precioExtraClp: 0, disponible: true },
+        { id: 'op-1-2', nombre: 'Grande', precioExtraClp: 1000, disponible: true },
+      ],
+    },
+    {
+      id: 'grp-2',
+      nombre: 'Agregados',
+      minSeleccion: 0,
+      maxSeleccion: 3,
+      opciones: [
+        { id: 'op-2-1', nombre: 'Palta extra', precioExtraClp: 800, disponible: true },
+        { id: 'op-2-2', nombre: 'Queso', precioExtraClp: 600, disponible: true },
+        { id: 'op-2-3', nombre: 'Tocino', precioExtraClp: 900, disponible: true },
+      ],
+    },
+    {
+      id: 'grp-3',
+      nombre: 'Sin',
+      minSeleccion: 0,
+      maxSeleccion: 3,
+      opciones: [
+        { id: 'op-3-1', nombre: 'Sin mayo', precioExtraClp: 0, disponible: true },
+        { id: 'op-3-2', nombre: 'Sin tomate', precioExtraClp: 0, disponible: true },
+        { id: 'op-3-3', nombre: 'Sin palta', precioExtraClp: 0, disponible: true },
+      ],
+    },
+    {
+      id: 'grp-4',
+      nombre: 'Salsas',
+      minSeleccion: 0,
+      maxSeleccion: 2,
+      opciones: [
+        { id: 'op-4-1', nombre: 'Ketchup', precioExtraClp: 0, disponible: true },
+        { id: 'op-4-2', nombre: 'Mostaza', precioExtraClp: 0, disponible: false },
+        {
+          id: 'op-4-3',
+          nombre: NOMBRE_FALLA_PRUEBA,
+          precioExtraClp: 300,
+          disponible: true,
+        },
+      ],
+    },
+  ];
+
+  for (let i = 5; i <= 12; i += 1) {
+    grupos.push({
+      id: `grp-${i}`,
+      nombre: `Grupo Extra ${i}`,
+      minSeleccion: 0,
+      maxSeleccion: 1,
+      opciones: [
+        {
+          id: `op-${i}-1`,
+          nombre: `Opción A ${i}`,
+          precioExtraClp: 0,
+          disponible: true,
+        },
+        {
+          id: `op-${i}-2`,
+          nombre: `Opción B ${i}`,
+          precioExtraClp: 500,
+          disponible: true,
+        },
+      ],
+    });
+  }
+
+  return grupos;
+}
+
+function clonarGrupo(grupo: GrupoOpciones): GrupoOpciones {
+  return {
+    ...grupo,
+    opciones: grupo.opciones.map((op) => ({ ...op })),
+  };
+}
+
 function crearProductosIniciales(): Producto[] {
   const productos: Producto[] = [
     {
@@ -55,7 +143,7 @@ function crearProductosIniciales(): Producto[] {
       visible: true,
       vigencia: null,
       enVigencia: true,
-      gruposIds: [],
+      gruposIds: ['grp-1', 'grp-2'],
     },
     {
       id: 'prod-2',
@@ -195,8 +283,11 @@ export function crearServicioMenuSimulado(
   const demoraMs = opciones.demoraMs ?? 150;
   let categorias: Categoria[] = crearCategoriasIniciales();
   let productos: Producto[] = crearProductosIniciales();
+  let grupos: GrupoOpciones[] = crearGruposIniciales();
   let seqCat = categorias.length;
   let seqProd = productos.length;
+  let seqGrupo = grupos.length;
+  let seqOpcion = 100;
 
   return {
     async listarCategorias(cursor?: string): Promise<PaginaCategorias> {
@@ -343,6 +434,113 @@ export function crearServicioMenuSimulado(
       const fotoUrl = await blobADataUrl(archivo);
       productos[idx] = { ...productos[idx], fotoUrl };
       return { fotoUrl };
+    },
+
+    async listarGrupos(cursor?: string): Promise<PaginaGruposOpciones> {
+      await esperar(demoraMs);
+      const inicio = cursor ? Number.parseInt(cursor, 10) : 0;
+      const idx = Number.isNaN(inicio) || inicio < 0 ? 0 : inicio;
+      const fin = idx + TAMANO_PAGINA;
+      return {
+        elementos: grupos.slice(idx, fin).map(clonarGrupo),
+        siguiente: fin < grupos.length ? String(fin) : null,
+      };
+    },
+
+    async crearGrupo(datos: CambioGrupoOpciones): Promise<GrupoOpciones> {
+      await esperar(demoraMs);
+      seqGrupo += 1;
+      const grupoId = `grp-nuevo-${seqGrupo}`;
+      const nuevo: GrupoOpciones = {
+        id: grupoId,
+        nombre: datos.nombre.trim(),
+        minSeleccion: datos.minSeleccion,
+        maxSeleccion: datos.maxSeleccion,
+        opciones: datos.opciones.map((op) => {
+          seqOpcion += 1;
+          return {
+            id: `op-nueva-${seqOpcion}`,
+            nombre: op.nombre.trim(),
+            precioExtraClp: op.precioExtraClp,
+            disponible: true,
+          };
+        }),
+      };
+      grupos.push(nuevo);
+      return clonarGrupo(nuevo);
+    },
+
+    async editarGrupo(
+      id: string,
+      datos: CambioGrupoOpciones,
+    ): Promise<GrupoOpciones> {
+      await esperar(demoraMs);
+      const idx = grupos.findIndex((g) => g.id === id);
+      if (idx === -1) throw new ErrorMenu('desconocido');
+      const actual = grupos[idx];
+      const dispPorId = new Map(
+        actual.opciones.map((op) => [op.id, op.disponible]),
+      );
+
+      const editado: GrupoOpciones = {
+        id: actual.id,
+        nombre: datos.nombre.trim(),
+        minSeleccion: datos.minSeleccion,
+        maxSeleccion: datos.maxSeleccion,
+        opciones: datos.opciones.map((op) => {
+          if (op.id && dispPorId.has(op.id)) {
+            return {
+              id: op.id,
+              nombre: op.nombre.trim(),
+              precioExtraClp: op.precioExtraClp,
+              disponible: dispPorId.get(op.id) ?? true,
+            };
+          }
+          seqOpcion += 1;
+          return {
+            id: `op-nueva-${seqOpcion}`,
+            nombre: op.nombre.trim(),
+            precioExtraClp: op.precioExtraClp,
+            disponible: true,
+          };
+        }),
+      };
+      grupos[idx] = editado;
+      return clonarGrupo(editado);
+    },
+
+    async cambiarDisponibilidadOpcion(
+      id: string,
+      disponible: boolean,
+    ): Promise<void> {
+      await esperar(demoraMs);
+      for (let gIdx = 0; gIdx < grupos.length; gIdx += 1) {
+        const grupo = grupos[gIdx];
+        const oIdx = grupo.opciones.findIndex((op) => op.id === id);
+        if (oIdx === -1) continue;
+        if (grupo.opciones[oIdx].nombre === NOMBRE_FALLA_PRUEBA) {
+          throw new ErrorMenu('sin_conexion');
+        }
+        const opcionesActualizadas = grupo.opciones.map((op) =>
+          op.id === id ? { ...op, disponible } : op,
+        );
+        grupos[gIdx] = { ...grupo, opciones: opcionesActualizadas };
+        return;
+      }
+      throw new ErrorMenu('desconocido');
+    },
+
+    async guardarGruposDeProducto(
+      productoId: string,
+      gruposIds: string[],
+    ): Promise<void> {
+      await esperar(demoraMs);
+      const idx = productos.findIndex((p) => p.id === productoId);
+      if (idx === -1) throw new ErrorMenu('desconocido');
+      if (productos[idx].nombre === NOMBRE_FALLA_PRUEBA) {
+        throw new ErrorMenu('sin_conexion');
+      }
+      productos[idx] = { ...productos[idx], gruposIds: [...gruposIds] };
     },
   };
 }

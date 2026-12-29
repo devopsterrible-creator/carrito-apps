@@ -1,8 +1,9 @@
-import { Image, Upload } from 'lucide-react';
+import { GripVertical, Image, Upload } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -10,21 +11,24 @@ import {
 } from 'react';
 import {
   Boton,
+  CampoPrecio,
   CampoTexto,
   Casilla,
   Tarjeta,
-  analizarPrecioClp,
-  calcularCursorPrecio,
   formatearPrecioClp,
   leerPrecioClp,
 } from '@carrito/ui';
 import { procesarFotoParaSubir } from './foto';
+import { calcularVistaPreviaPrecio, describirReglaSeleccion } from './opciones';
 import {
+  cargarTodasPaginas,
   obtenerMensajeErrorMenu,
   type Categoria,
+  type GrupoOpciones,
   type Producto,
   type ServicioMenu,
 } from './tipos';
+import { useOrdenPuntero } from './useOrdenPuntero';
 
 type CampoFoco = 'categoriaId' | 'nombre' | 'precio';
 
@@ -32,6 +36,11 @@ interface ErroresFormulario {
   categoriaId?: string;
   nombre?: string;
   precio?: string;
+}
+
+function mismasListasIds(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((id, idx) => id === b[idx]);
 }
 
 export interface FormularioProductoProps {
@@ -59,6 +68,11 @@ export function FormularioProducto({
   const idFoto = useId();
   const idErrorFoto = useId();
 
+  const gruposInicialesIds = useMemo(
+    () => productoInicial?.gruposIds ?? [],
+    [productoInicial?.gruposIds],
+  );
+
   const [categoriaId, setCategoriaId] = useState(
     productoInicial?.categoriaId ?? categoriaInicialId ?? categorias[0]?.id ?? '',
   );
@@ -67,7 +81,6 @@ export function FormularioProducto({
   const [precioTexto, setPrecioTexto] = useState(
     productoInicial ? formatearPrecioClp(productoInicial.precioClp) : '',
   );
-  const [cursorTick, setCursorTick] = useState(0);
   const [visible, setVisible] = useState(productoInicial?.visible ?? true);
   const [vistaPreviaFoto, setVistaPreviaFoto] = useState<string | null>(
     productoInicial?.fotoUrl ?? null,
@@ -76,6 +89,20 @@ export function FormularioProducto({
   const [errorFoto, setErrorFoto] = useState<string | null>(null);
   const [procesandoFoto, setProcesandoFoto] = useState(false);
 
+  // Estado de grupos de opciones
+  const [gruposDisponibles, setGruposDisponibles] = useState<GrupoOpciones[]>([]);
+  const [cargandoGrupos, setCargandoGrupos] = useState(true);
+  const [gruposCargadosOk, setGruposCargadosOk] = useState(false);
+  const [errorCargaGrupos, setErrorCargaGrupos] = useState<string | null>(null);
+  const [gruposSeleccionadosIds, setGruposSeleccionadosIds] = useState<string[]>(
+    () => [...gruposInicialesIds],
+  );
+  const [gruposPendientesIds, setGruposPendientesIds] = useState<string[] | null>(
+    null,
+  );
+  const [errorGuardarGrupos, setErrorGuardarGrupos] = useState<string | null>(null);
+  const [anuncioOrden, setAnuncioOrden] = useState('');
+
   const [productoGuardado, setProductoGuardado] = useState<Producto | null>(null);
   const [errores, setErrores] = useState<ErroresFormulario>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
@@ -83,22 +110,43 @@ export function FormularioProducto({
 
   const guardandoRef = useRef(false);
   const campoPorEnfocarRef = useRef<CampoFoco | null>(null);
+  const focoReintentarOpcionesRef = useRef(false);
   const focoReintentarFotoRef = useRef(false);
-  const cursorPendienteRef = useRef<number | null>(null);
+  const casillaGrupoPorEnfocarRef = useRef<string | null>(null);
+  const formularioRef = useRef<HTMLFormElement | null>(null);
   const categoriaRef = useRef<HTMLSelectElement | null>(null);
   const nombreRef = useRef<HTMLInputElement | null>(null);
   const precioRef = useRef<HTMLInputElement | null>(null);
+  const reintentarOpcionesRef = useRef<HTMLButtonElement | null>(null);
   const reintentarFotoRef = useRef<HTMLButtonElement | null>(null);
 
-  useLayoutEffect(() => {
-    if (cursorPendienteRef.current !== null && precioRef.current) {
-      const pos = cursorPendienteRef.current;
-      cursorPendienteRef.current = null;
-      precioRef.current.setSelectionRange?.(pos, pos);
+  const cargarGrupos = useCallback(async () => {
+    setCargandoGrupos(true);
+    setErrorCargaGrupos(null);
+    try {
+      const lista = await cargarTodasPaginas((cursor) =>
+        servicio.listarGrupos(cursor),
+      );
+      setGruposDisponibles(lista);
+      setGruposCargadosOk(true);
+    } catch (error: unknown) {
+      setGruposCargadosOk(false);
+      setErrorCargaGrupos(obtenerMensajeErrorMenu(error));
+    } finally {
+      setCargandoGrupos(false);
     }
-  }, [precioTexto, cursorTick]);
+  }, [servicio]);
 
   useEffect(() => {
+    void cargarGrupos();
+  }, [cargarGrupos]);
+
+  useEffect(() => {
+    if (!guardando && focoReintentarOpcionesRef.current) {
+      focoReintentarOpcionesRef.current = false;
+      reintentarOpcionesRef.current?.focus();
+      return;
+    }
     if (!guardando && focoReintentarFotoRef.current) {
       focoReintentarFotoRef.current = false;
       reintentarFotoRef.current?.focus();
@@ -110,6 +158,70 @@ export function FormularioProducto({
       enfocar(campo);
     }
   }, [guardando]);
+
+  const mapaGrupos = useMemo(
+    () => new Map(gruposDisponibles.map((g) => [g.id, g])),
+    [gruposDisponibles],
+  );
+
+  const gruposSeleccionadosOrdenados = useMemo(
+    () =>
+      gruposSeleccionadosIds
+        .map((id) => mapaGrupos.get(id))
+        .filter((g): g is GrupoOpciones => Boolean(g)),
+    [gruposSeleccionadosIds, mapaGrupos],
+  );
+
+  const gruposNoSeleccionados = useMemo(() => {
+    const seleccionados = new Set(gruposSeleccionadosIds);
+    return gruposDisponibles.filter((g) => !seleccionados.has(g.id));
+  }, [gruposDisponibles, gruposSeleccionadosIds]);
+
+  useEffect(() => {
+    if (casillaGrupoPorEnfocarRef.current) {
+      const grupoId = casillaGrupoPorEnfocarRef.current;
+      casillaGrupoPorEnfocarRef.current = null;
+      const filas = formularioRef.current?.querySelectorAll<HTMLLIElement>(
+        'li[data-grupo-id]',
+      );
+      if (filas) {
+        for (const fila of filas) {
+          if (fila.getAttribute('data-grupo-id') === grupoId) {
+            fila.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+            break;
+          }
+        }
+      }
+    }
+  }, [gruposSeleccionadosIds]);
+
+  const ordenGruposSeleccionados = useOrdenPuntero({
+    items: gruposSeleccionadosOrdenados,
+    onReordenarLocal: (nuevos) => {
+      setGruposSeleccionadosIds((prev) => {
+        const nuevosIds = nuevos.map((g) => g.id);
+        const setNuevos = new Set(nuevosIds);
+        const noListados = prev.filter(
+          (id) => !setNuevos.has(id) && !mapaGrupos.has(id),
+        );
+        return [...nuevosIds, ...noListados];
+      });
+    },
+    onConfirmarOrden: () => {
+      // El orden se envía al guardar el producto.
+    },
+    onAnunciar: setAnuncioOrden,
+  });
+
+  const precioBaseLeido = leerPrecioClp(precioTexto);
+  const vistaPreviaPrecio = useMemo(() => {
+    if (precioBaseLeido === null) return null;
+    return calcularVistaPreviaPrecio({
+      nombreProducto: nombre,
+      precioBaseClp: precioBaseLeido,
+      grupos: gruposSeleccionadosOrdenados,
+    });
+  }, [gruposSeleccionadosOrdenados, nombre, precioBaseLeido]);
 
   const enfocar = (campo: CampoFoco) => {
     if (campo === 'categoriaId') categoriaRef.current?.focus();
@@ -144,43 +256,15 @@ export function FormularioProducto({
     });
   };
 
-  const manejarCambioPrecio = (evento: ChangeEvent<HTMLInputElement>) => {
-    const valorAntes = evento.target.value;
-    const cursorAntes = evento.target.selectionStart ?? valorAntes.length;
-    const analisis = analizarPrecioClp(valorAntes);
-
-    if (!analisis.ok) {
-      if (analisis.motivo === 'decimales') {
-        setErrores((prev) => ({
-          ...prev,
-          precio: 'Ingresa el precio en pesos, sin decimales.',
-        }));
-      } else if (analisis.motivo === 'maximo') {
-        setErrores((prev) => ({
-          ...prev,
-          precio: 'El precio máximo es $99.999.999.',
-        }));
+  const alternarGrupoSeleccionado = (grupoId: string, marcado: boolean) => {
+    casillaGrupoPorEnfocarRef.current = grupoId;
+    setGruposSeleccionadosIds((prev) => {
+      if (marcado) {
+        if (prev.includes(grupoId)) return prev;
+        return [...prev, grupoId];
       }
-      const pos = calcularCursorPrecio(valorAntes, cursorAntes, precioTexto);
-      cursorPendienteRef.current = pos;
-      setCursorTick((n) => n + 1);
-      return;
-    }
-
-    const valorDespues = analisis.valor === null ? '' : formatearPrecioClp(analisis.valor);
-    cursorPendienteRef.current = valorDespues
-      ? calcularCursorPrecio(valorAntes, cursorAntes, valorDespues)
-      : null;
-    setPrecioTexto(valorDespues);
-    setCursorTick((n) => n + 1);
-
-    if (errores.precio) {
-      setErrores((prev) => {
-        const copia = { ...prev };
-        delete copia.precio;
-        return copia;
-      });
-    }
+      return prev.filter((id) => id !== grupoId);
+    });
   };
 
   const manejarSeleccionFoto = async (evento: ChangeEvent<HTMLInputElement>) => {
@@ -203,27 +287,83 @@ export function FormularioProducto({
     }
   };
 
-  const subirFotoDeProducto = async (producto: Producto, blob: Blob) => {
+  const completarPasosPendientes = async (
+    productoBase: Producto,
+    gruposAGuardar: string[] | null,
+    fotoASubir: Blob | null,
+  ) => {
+    let actual = productoBase;
+
+    if (gruposAGuardar !== null) {
+      try {
+        await servicio.guardarGruposDeProducto(actual.id, gruposAGuardar);
+        actual = { ...actual, gruposIds: [...gruposAGuardar] };
+        setProductoGuardado(actual);
+        setGruposPendientesIds(null);
+        setErrorGuardarGrupos(null);
+      } catch (error: unknown) {
+        setProductoGuardado(actual);
+        setGruposPendientesIds(gruposAGuardar);
+        setErrorGuardarGrupos(
+          `Guardamos el producto, pero no sus opciones. ${obtenerMensajeErrorMenu(error)}`,
+        );
+        focoReintentarOpcionesRef.current = true;
+        return;
+      }
+    }
+
+    if (fotoASubir) {
+      try {
+        const guardada = await servicio.subirFoto(actual.id, fotoASubir);
+        actual = { ...actual, fotoUrl: guardada.fotoUrl };
+        setFotoPendiente(null);
+        setErrorFoto(null);
+      } catch (error: unknown) {
+        setProductoGuardado(actual);
+        setErrorFoto(
+          `Guardamos el producto, pero no la foto. ${obtenerMensajeErrorMenu(error)}`,
+        );
+        focoReintentarFotoRef.current = true;
+        return;
+      }
+    }
+
+    onGuardado(actual, modo === 'crear');
+  };
+
+  const reintentarOpciones = async () => {
+    if (!productoGuardado || gruposPendientesIds === null || guardandoRef.current) {
+      return;
+    }
+    guardandoRef.current = true;
+    setGuardando(true);
+    setErrorGuardarGrupos(null);
     try {
-      const guardada = await servicio.subirFoto(producto.id, blob);
-      setFotoPendiente(null);
-      onGuardado({ ...producto, fotoUrl: guardada.fotoUrl }, modo === 'crear');
-    } catch (error: unknown) {
-      setProductoGuardado(producto);
-      setErrorFoto(
-        `Guardamos el producto, pero no la foto. ${obtenerMensajeErrorMenu(error)}`,
+      await completarPasosPendientes(
+        productoGuardado,
+        gruposPendientesIds,
+        fotoPendiente,
       );
-      focoReintentarFotoRef.current = true;
+    } finally {
+      guardandoRef.current = false;
+      setGuardando(false);
     }
   };
 
   const reintentarFoto = async () => {
-    if (!productoGuardado || !fotoPendiente || guardandoRef.current) return;
+    if (
+      !productoGuardado ||
+      !fotoPendiente ||
+      gruposPendientesIds !== null ||
+      guardandoRef.current
+    ) {
+      return;
+    }
     guardandoRef.current = true;
     setGuardando(true);
     setErrorFoto(null);
     try {
-      await subirFotoDeProducto(productoGuardado, fotoPendiente);
+      await completarPasosPendientes(productoGuardado, null, fotoPendiente);
     } finally {
       guardandoRef.current = false;
       setGuardando(false);
@@ -236,7 +376,9 @@ export function FormularioProducto({
 
     // Una vez guardado el producto, nunca vuelve a crear ni editar.
     if (productoGuardado) {
-      if (fotoPendiente) {
+      if (gruposPendientesIds !== null) {
+        await reintentarOpciones();
+      } else if (fotoPendiente) {
         await reintentarFoto();
       }
       return;
@@ -267,6 +409,7 @@ export function FormularioProducto({
     setGuardando(true);
     setErrores({});
     setErrorGeneral(null);
+    setErrorGuardarGrupos(null);
 
     const payload = {
       categoriaId,
@@ -279,17 +422,21 @@ export function FormularioProducto({
       vigencia: productoInicial?.vigencia ?? null,
     };
 
+    const debeGuardarGrupos =
+      gruposCargadosOk &&
+      !mismasListasIds(gruposInicialesIds, gruposSeleccionadosIds);
+    const gruposAGuardar = debeGuardarGrupos
+      ? [...gruposSeleccionadosIds]
+      : null;
+
     try {
       const guardado =
         modo === 'crear'
           ? await servicio.crearProducto(payload)
           : await servicio.editarProducto(productoInicial!.id, payload);
 
-      if (fotoPendiente) {
-        await subirFotoDeProducto(guardado, fotoPendiente);
-      } else {
-        onGuardado(guardado, modo === 'crear');
-      }
+      setProductoGuardado(guardado);
+      await completarPasosPendientes(guardado, gruposAGuardar, fotoPendiente);
     } catch (error: unknown) {
       setErrorGeneral(obtenerMensajeErrorMenu(error));
       campoPorEnfocarRef.current = 'nombre';
@@ -298,6 +445,8 @@ export function FormularioProducto({
       setGuardando(false);
     }
   };
+
+  const bloqueadoPorGuardado = guardando || Boolean(productoGuardado);
 
   return (
     <div className="space-y-4 max-w-2xl">
@@ -312,6 +461,10 @@ export function FormularioProducto({
         </p>
       </div>
 
+      <div aria-live="polite" className="sr-only">
+        {anuncioOrden}
+      </div>
+
       <Tarjeta as="section" vidrio className="p-4 sm:p-6">
         {errorGeneral ? (
           <div
@@ -322,7 +475,7 @@ export function FormularioProducto({
           </div>
         ) : null}
 
-        <form onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
+        <form ref={formularioRef} onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
           <fieldset className="border-0 p-0">
             <legend className="text-base font-semibold text-texto mb-4">Datos del producto</legend>
             <div className="space-y-4">
@@ -346,7 +499,7 @@ export function FormularioProducto({
                     }
                   }}
                   onBlur={() => validarAlSalir('categoriaId')}
-                  disabled={guardando || Boolean(productoGuardado)}
+                  disabled={bloqueadoPorGuardado}
                   aria-invalid={errores.categoriaId ? true : undefined}
                   aria-describedby={errores.categoriaId ? idErrorCategoria : undefined}
                   className="w-full min-h-12 h-12 rounded-control border border-borde-fuerte bg-superficie px-3 text-sm text-texto outline-none focus:ring-2 focus:ring-marca disabled:opacity-50"
@@ -383,7 +536,7 @@ export function FormularioProducto({
                   }
                 }}
                 onBlur={() => validarAlSalir('nombre')}
-                disabled={guardando || Boolean(productoGuardado)}
+                disabled={bloqueadoPorGuardado}
                 required
               />
 
@@ -397,24 +550,29 @@ export function FormularioProducto({
                   rows={3}
                   value={descripcion}
                   onChange={(e) => setDescripcion(e.target.value)}
-                  disabled={guardando || Boolean(productoGuardado)}
+                  disabled={bloqueadoPorGuardado}
                   className="w-full rounded-control border border-borde-fuerte bg-superficie px-3 py-2.5 text-sm text-texto placeholder:text-texto-tenue outline-none focus:ring-2 focus:ring-marca disabled:opacity-50"
                 />
               </div>
 
-              <CampoTexto
+              <CampoPrecio
                 ref={precioRef}
                 etiqueta="Precio"
                 name="precio"
-                type="text"
-                inputMode="numeric"
-                placeholder="Ej.: $6.700"
-                tamano="md"
-                value={precioTexto}
+                valor={precioTexto}
                 error={errores.precio}
-                onChange={manejarCambioPrecio}
+                onCambiarValor={setPrecioTexto}
+                onCambiarError={(mensaje) => {
+                  setErrores((prev) => {
+                    if (!mensaje && !prev.precio) return prev;
+                    const copia = { ...prev };
+                    if (mensaje) copia.precio = mensaje;
+                    else delete copia.precio;
+                    return copia;
+                  });
+                }}
                 onBlur={() => validarAlSalir('precio')}
-                disabled={guardando || Boolean(productoGuardado)}
+                disabled={bloqueadoPorGuardado}
                 required
               />
 
@@ -422,10 +580,152 @@ export function FormularioProducto({
                 etiqueta="Mostrar en la carta"
                 checked={visible}
                 onChange={(e) => setVisible(e.target.checked)}
-                disabled={guardando || Boolean(productoGuardado)}
+                disabled={bloqueadoPorGuardado}
               />
             </div>
           </fieldset>
+
+          <div className="border-t border-borde pt-6">
+            <fieldset className="border-0 p-0">
+              <legend className="text-base font-semibold text-texto mb-4">Opciones</legend>
+              <div className="space-y-4">
+                {cargandoGrupos ? (
+                  <p role="status" className="text-sm text-texto-secundario">
+                    Cargando grupos de opciones…
+                  </p>
+                ) : errorCargaGrupos ? (
+                  <div className="space-y-3">
+                    <div
+                      role="alert"
+                      className="rounded-control border border-error bg-error-suave px-3 py-2.5 text-sm text-error"
+                    >
+                      {errorCargaGrupos}
+                    </div>
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      disabled={guardando}
+                      onClick={() => void cargarGrupos()}
+                    >
+                      Reintentar
+                    </Boton>
+                  </div>
+                ) : gruposDisponibles.length === 0 ? (
+                  <p className="text-sm text-texto-secundario">
+                    Todavía no tienes grupos de opciones. Créalos en la pestaña Opciones.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {gruposSeleccionadosOrdenados.length > 0 ? (
+                      <ul
+                        className="space-y-2"
+                        aria-label="Grupos de opciones seleccionados"
+                      >
+                        {gruposSeleccionadosOrdenados.map((grupo, indice) => {
+                          const arrastrando =
+                            ordenGruposSeleccionados.arrastrandoId === grupo.id;
+                          return (
+                            <li
+                              key={grupo.id}
+                              data-grupo-id={grupo.id}
+                              ref={ordenGruposSeleccionados.registrarFila(grupo.id)}
+                              className={`flex items-center gap-2 rounded-control border border-marca bg-marca-suave p-1 ${
+                                arrastrando ? 'opacity-80 shadow-panel' : ''
+                              }`}
+                            >
+                              <button
+                                ref={ordenGruposSeleccionados.registrarBoton(grupo.id)}
+                                type="button"
+                                disabled={bloqueadoPorGuardado}
+                                aria-label={`Mover ${grupo.nombre}, posición ${indice + 1} de ${gruposSeleccionadosOrdenados.length}. Usa flechas arriba y abajo.`}
+                                className="min-h-12 min-w-12 shrink-0 grid place-items-center rounded-control text-texto-secundario hover:text-texto touch-none cursor-grab active:cursor-grabbing outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-marca disabled:opacity-50"
+                                {...ordenGruposSeleccionados.obtenerPropsAgarre(indice)}
+                              >
+                                <GripVertical aria-hidden="true" className="size-5" />
+                              </button>
+                              <div className="flex-1 min-w-0">
+                                <Casilla
+                                  etiqueta={grupo.nombre}
+                                  descripcion={describirReglaSeleccion(
+                                    grupo.minSeleccion,
+                                    grupo.maxSeleccion,
+                                  )}
+                                  checked
+                                  disabled={bloqueadoPorGuardado}
+                                  onChange={(e) =>
+                                    alternarGrupoSeleccionado(grupo.id, e.target.checked)
+                                  }
+                                />
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+
+                    {gruposNoSeleccionados.length > 0 ? (
+                      <ul className="space-y-2" aria-label="Otros grupos de opciones">
+                        {gruposNoSeleccionados.map((grupo) => (
+                          <li key={grupo.id} data-grupo-id={grupo.id}>
+                            <Casilla
+                              etiqueta={grupo.nombre}
+                              descripcion={describirReglaSeleccion(
+                                grupo.minSeleccion,
+                                grupo.maxSeleccion,
+                              )}
+                              checked={false}
+                              disabled={bloqueadoPorGuardado}
+                              onChange={(e) =>
+                                alternarGrupoSeleccionado(grupo.id, e.target.checked)
+                              }
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                )}
+
+                {errorGuardarGrupos ? (
+                  <div
+                    role="alert"
+                    className="rounded-control border border-error bg-error-suave px-3 py-2.5 text-sm text-error"
+                  >
+                    {errorGuardarGrupos}
+                  </div>
+                ) : null}
+
+                {gruposCargadosOk && gruposSeleccionadosOrdenados.length > 0 ? (
+                  <section
+                    aria-label="Así lo verá tu cliente"
+                    className="rounded-panel border border-borde bg-superficie-sutil p-4 space-y-1.5"
+                  >
+                    <h3 className="text-sm font-semibold text-texto">
+                      Así lo verá tu cliente
+                    </h3>
+                    {vistaPreviaPrecio === null ? (
+                      <p className="text-sm text-texto-secundario">
+                        Ingresa el precio para ver un ejemplo.
+                      </p>
+                    ) : vistaPreviaPrecio.tipo === 'ok' ? (
+                      <>
+                        <p className="text-sm font-medium text-texto break-words">
+                          {vistaPreviaPrecio.textoFormula}
+                        </p>
+                        <p className="text-xs text-texto-secundario">
+                          Es un ejemplo. El precio final se calcula al hacer el pedido.
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-sm text-error break-words">
+                        {vistaPreviaPrecio.mensaje}
+                      </p>
+                    )}
+                  </section>
+                ) : null}
+              </div>
+            </fieldset>
+          </div>
 
           <div className="border-t border-borde pt-6">
             <fieldset className="border-0 p-0">
@@ -493,7 +793,17 @@ export function FormularioProducto({
           <div className="flex flex-wrap items-center gap-3 pt-2">
             {productoGuardado ? (
               <>
-                {fotoPendiente ? (
+                {gruposPendientesIds !== null ? (
+                  <button
+                    ref={reintentarOpcionesRef}
+                    type="button"
+                    disabled={guardando || procesandoFoto}
+                    onClick={() => void reintentarOpciones()}
+                    className="inline-flex items-center justify-center rounded-control font-medium transition-colors outline-none disabled:opacity-70 disabled:pointer-events-none cursor-pointer boton-resalte bg-marca text-sobre-marca min-h-12 px-4 text-sm gap-2"
+                  >
+                    {guardando ? 'Guardando…' : 'Reintentar opciones'}
+                  </button>
+                ) : fotoPendiente ? (
                   <button
                     ref={reintentarFotoRef}
                     type="button"

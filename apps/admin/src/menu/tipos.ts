@@ -13,6 +13,13 @@ export type TipoProducto = components['schemas']['TipoProducto'];
 export type Disponibilidad = components['schemas']['Disponibilidad'];
 export type FotoGuardada = components['schemas']['FotoGuardada'];
 
+export type GrupoOpciones = components['schemas']['GrupoOpciones'];
+export type Opcion = components['schemas']['Opcion'];
+export type CambioGrupoOpciones = components['schemas']['CambioGrupoOpciones'];
+export type CambioOpcion = components['schemas']['CambioOpcion'];
+export type GruposDelProducto = components['schemas']['GruposDelProducto'];
+export type PaginaGruposOpciones = components['schemas']['PaginaOfGrupoOpciones'];
+
 export type CodigoErrorMenu =
   | 'orden_desactualizado'
   | 'foto_muy_grande'
@@ -53,6 +60,12 @@ export interface ServicioMenu {
 
   cambiarDisponibilidadProducto(id: string, disponible: boolean): Promise<void>;
   subirFoto(id: string, archivo: Blob): Promise<FotoGuardada>;
+
+  listarGrupos(cursor?: string): Promise<PaginaGruposOpciones>;
+  crearGrupo(datos: CambioGrupoOpciones): Promise<GrupoOpciones>;
+  editarGrupo(id: string, datos: CambioGrupoOpciones): Promise<GrupoOpciones>;
+  cambiarDisponibilidadOpcion(id: string, disponible: boolean): Promise<void>;
+  guardarGruposDeProducto(productoId: string, gruposIds: string[]): Promise<void>;
 }
 
 export const MENSAJES_ERROR_MENU: Record<CodigoErrorMenu, string> = {
@@ -76,12 +89,36 @@ export async function cargarTodasPaginas<T>(
   obtenerPagina: (cursor?: string) => Promise<{ elementos: T[]; siguiente: string | null }>,
 ): Promise<T[]> {
   const acumulado: T[] = [];
+  const cursoresVistos = new Set<string>();
   let cursor: string | undefined;
   for (;;) {
     const pagina = await obtenerPagina(cursor);
     acumulado.push(...pagina.elementos);
     if (!pagina.siguiente) break;
+    if (cursoresVistos.has(pagina.siguiente)) {
+      throw new ErrorMenu('desconocido');
+    }
+    cursoresVistos.add(pagina.siguiente);
     cursor = pagina.siguiente;
   }
   return acumulado;
+}
+
+export async function buscarEnPaginas<T>(
+  obtenerPagina: (cursor?: string) => Promise<{ elementos: T[]; siguiente: string | null }>,
+  coincide: (elemento: T) => boolean,
+): Promise<T | null> {
+  const cursoresVistos = new Set<string>();
+  let cursor: string | undefined;
+  for (;;) {
+    const pagina = await obtenerPagina(cursor);
+    const encontrado = pagina.elementos.find(coincide);
+    if (encontrado) return encontrado;
+    if (!pagina.siguiente) return null;
+    if (cursoresVistos.has(pagina.siguiente)) {
+      throw new ErrorMenu('desconocido');
+    }
+    cursoresVistos.add(pagina.siguiente);
+    cursor = pagina.siguiente;
+  }
 }
