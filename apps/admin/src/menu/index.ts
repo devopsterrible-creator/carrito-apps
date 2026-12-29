@@ -3,6 +3,7 @@ export {
   type CamposVigenciaProps,
   type ModoVigencia,
 } from './CamposVigencia';
+export { CartelQr, type CartelQrProps } from './CartelQr';
 export { DialogoCategoria, type DialogoCategoriaProps } from './DialogoCategoria';
 export {
   FormularioGrupoOpciones,
@@ -77,5 +78,10 @@ export {
   type EntradaVigencia,
 } from './vigencia';
 export { VistaCarta, type VistaCartaProps } from './VistaCarta';
+export {
+  VistaCartelesQr,
+  esUrlCartaValida,
+  type VistaCartelesQrProps,
+} from './VistaCartelesQr';
 export { VistaCombos, type VistaCombosProps } from './VistaCombos';
 export { VistaOpciones, type VistaOpcionesProps } from './VistaOpciones';

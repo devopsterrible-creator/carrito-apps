@@ -1,5 +1,6 @@
 export { Boton, type BotonProps, type TamanoBoton, type VarianteBoton } from './Boton';
 export { Casilla, type CasillaProps } from './Casilla';
+export { CodigoQr, type CodigoQrProps } from './CodigoQr';
 export { Dialogo, type DialogoProps } from './Dialogo';
 export { Interruptor, type InterruptorProps } from './Interruptor';
 export { Tarjeta, type TarjetaProps } from './Tarjeta';

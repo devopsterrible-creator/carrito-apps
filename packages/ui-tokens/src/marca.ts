@@ -1,9 +1,10 @@
+export const COLOR_MARCA_POR_DEFECTO = '#c2410c';
 export const COLOR_SOBRE_MARCA_CLARO = '#ffffff';
 export const COLOR_SOBRE_MARCA_OSCURO = '#1c1917';
 
 const RE_HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-function normalizarHex(color: string): string | null {
+export function normalizarHex(color: string): string | null {
   const limpio = color.trim();
   const coincidencia = RE_HEX.exec(limpio);
   if (!coincidencia) return null;
@@ -39,7 +40,7 @@ function ratioContraste(l1: number, l2: number): number {
   return (mayor + 0.05) / (menor + 0.05);
 }
 
-function elegirColorSobreMarca(hexMarca: string): string {
+export function elegirColorSobreMarca(hexMarca: string): string {
   const lumMarca = luminanciaRelativa(hexMarca);
   const contrasteClaro = ratioContraste(lumMarca, luminanciaRelativa(COLOR_SOBRE_MARCA_CLARO));
   const contrasteOscuro = ratioContraste(lumMarca, luminanciaRelativa(COLOR_SOBRE_MARCA_OSCURO));
