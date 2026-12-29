@@ -34,6 +34,7 @@ import {
   FormularioProducto,
   VistaCarta,
   VistaOpciones,
+  buscarEnPaginas,
   cargarTodasPaginas,
   obtenerMensajeErrorMenu,
   type Categoria,
@@ -274,20 +275,15 @@ function EditorProductoPorRuta({
           return;
         }
 
-        let cursor: string | undefined;
-        for (;;) {
-          const pagina = await servicio.listarProductos({ cursor });
-          if (!activo) return;
-          const encontrado = pagina.elementos.find((item) => item.id === idProducto);
-          if (encontrado) {
-            setProducto(encontrado);
-            return;
-          }
-          if (!pagina.siguiente) {
-            setNoEncontrado(true);
-            return;
-          }
-          cursor = pagina.siguiente;
+        const encontrado = await buscarEnPaginas(
+          (cursor) => servicio.listarProductos({ cursor }),
+          (item) => item.id === idProducto,
+        );
+        if (!activo) return;
+        if (encontrado) {
+          setProducto(encontrado);
+        } else {
+          setNoEncontrado(true);
         }
       } catch (err: unknown) {
         if (!activo) return;
@@ -497,20 +493,15 @@ function EditorGrupoPorRuta({
       setError(null);
 
       try {
-        let cursor: string | undefined;
-        for (;;) {
-          const pagina = await servicio.listarGrupos(cursor);
-          if (!activo) return;
-          const encontrado = pagina.elementos.find((item) => item.id === idGrupo);
-          if (encontrado) {
-            setGrupo(encontrado);
-            return;
-          }
-          if (!pagina.siguiente) {
-            setNoEncontrado(true);
-            return;
-          }
-          cursor = pagina.siguiente;
+        const encontrado = await buscarEnPaginas(
+          (cursor) => servicio.listarGrupos(cursor),
+          (item) => item.id === idGrupo,
+        );
+        if (!activo) return;
+        if (encontrado) {
+          setGrupo(encontrado);
+        } else {
+          setNoEncontrado(true);
         }
       } catch (err: unknown) {
         if (!activo) return;

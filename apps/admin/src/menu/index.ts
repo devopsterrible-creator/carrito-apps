@@ -34,6 +34,7 @@ export {
 export {
   ErrorMenu,
   MENSAJES_ERROR_MENU,
+  buscarEnPaginas,
   cargarTodasPaginas,
   obtenerMensajeErrorMenu,
   type CambioCategoria,

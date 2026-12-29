@@ -89,12 +89,36 @@ export async function cargarTodasPaginas<T>(
   obtenerPagina: (cursor?: string) => Promise<{ elementos: T[]; siguiente: string | null }>,
 ): Promise<T[]> {
   const acumulado: T[] = [];
+  const cursoresVistos = new Set<string>();
   let cursor: string | undefined;
   for (;;) {
     const pagina = await obtenerPagina(cursor);
     acumulado.push(...pagina.elementos);
     if (!pagina.siguiente) break;
+    if (cursoresVistos.has(pagina.siguiente)) {
+      throw new ErrorMenu('desconocido');
+    }
+    cursoresVistos.add(pagina.siguiente);
     cursor = pagina.siguiente;
   }
   return acumulado;
+}
+
+export async function buscarEnPaginas<T>(
+  obtenerPagina: (cursor?: string) => Promise<{ elementos: T[]; siguiente: string | null }>,
+  coincide: (elemento: T) => boolean,
+): Promise<T | null> {
+  const cursoresVistos = new Set<string>();
+  let cursor: string | undefined;
+  for (;;) {
+    const pagina = await obtenerPagina(cursor);
+    const encontrado = pagina.elementos.find(coincide);
+    if (encontrado) return encontrado;
+    if (!pagina.siguiente) return null;
+    if (cursoresVistos.has(pagina.siguiente)) {
+      throw new ErrorMenu('desconocido');
+    }
+    cursoresVistos.add(pagina.siguiente);
+    cursor = pagina.siguiente;
+  }
 }

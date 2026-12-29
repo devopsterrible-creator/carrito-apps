@@ -4,7 +4,7 @@ import { obtenerMensajeErrorMenu } from './tipos';
 export interface OpcionesUseDisponibilidadCola {
   ejecutarCambio: (id: string, disponible: boolean) => Promise<void>;
   aplicarLocal: (id: string, disponible: boolean) => void;
-  onError: (mensaje: string) => void;
+  onError: (mensaje: string, id: string) => void;
   onInicio?: () => void;
 }
 
@@ -76,6 +76,7 @@ export function useDisponibilidadCola({
               aplicarLocalRef.current(id, confirmado);
               onErrorRef.current(
                 `No pudimos cambiar la disponibilidad de ${nombre}. ${obtenerMensajeErrorMenu(error)}`,
+                id,
               );
             }
           }

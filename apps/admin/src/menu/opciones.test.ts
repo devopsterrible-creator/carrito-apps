@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   calcularVistaPreviaPrecio,
   describirReglaSeleccion,
   formatearPrecioExtra,
 } from './opciones';
-import type { GrupoOpciones } from './tipos';
+import { buscarEnPaginas, cargarTodasPaginas, type GrupoOpciones } from './tipos';
 
 const GRUPO_TAMANO: GrupoOpciones = {
   id: 'g-tamano',
@@ -99,5 +99,25 @@ describe('Reglas y vista previa de opciones', () => {
       tipo: 'imposible',
       mensaje: 'Con las opciones agotadas de Tamaño, este producto no se puede pedir.',
     });
+  });
+
+  it('corta la paginación con error si el servidor repite un cursor', async () => {
+    const obtenerTodas = vi.fn(async () => ({
+      elementos: [{ id: '1' }],
+      siguiente: 'cursor-repetido',
+    }));
+
+    await expect(cargarTodasPaginas(obtenerTodas)).rejects.toThrow();
+    expect(obtenerTodas).toHaveBeenCalledTimes(2);
+
+    const obtenerBusqueda = vi.fn(async () => ({
+      elementos: [{ id: '1' }],
+      siguiente: 'cursor-repetido',
+    }));
+
+    await expect(
+      buscarEnPaginas(obtenerBusqueda, (item) => item.id === 'no-existe'),
+    ).rejects.toThrow();
+    expect(obtenerBusqueda).toHaveBeenCalledTimes(2);
   });
 });

@@ -112,6 +112,8 @@ export function FormularioProducto({
   const campoPorEnfocarRef = useRef<CampoFoco | null>(null);
   const focoReintentarOpcionesRef = useRef(false);
   const focoReintentarFotoRef = useRef(false);
+  const casillaGrupoPorEnfocarRef = useRef<string | null>(null);
+  const formularioRef = useRef<HTMLFormElement | null>(null);
   const categoriaRef = useRef<HTMLSelectElement | null>(null);
   const nombreRef = useRef<HTMLInputElement | null>(null);
   const precioRef = useRef<HTMLInputElement | null>(null);
@@ -175,10 +177,35 @@ export function FormularioProducto({
     return gruposDisponibles.filter((g) => !seleccionados.has(g.id));
   }, [gruposDisponibles, gruposSeleccionadosIds]);
 
+  useEffect(() => {
+    if (casillaGrupoPorEnfocarRef.current) {
+      const grupoId = casillaGrupoPorEnfocarRef.current;
+      casillaGrupoPorEnfocarRef.current = null;
+      const filas = formularioRef.current?.querySelectorAll<HTMLLIElement>(
+        'li[data-grupo-id]',
+      );
+      if (filas) {
+        for (const fila of filas) {
+          if (fila.getAttribute('data-grupo-id') === grupoId) {
+            fila.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+            break;
+          }
+        }
+      }
+    }
+  }, [gruposSeleccionadosIds]);
+
   const ordenGruposSeleccionados = useOrdenPuntero({
     items: gruposSeleccionadosOrdenados,
     onReordenarLocal: (nuevos) => {
-      setGruposSeleccionadosIds(nuevos.map((g) => g.id));
+      setGruposSeleccionadosIds((prev) => {
+        const nuevosIds = nuevos.map((g) => g.id);
+        const setNuevos = new Set(nuevosIds);
+        const noListados = prev.filter(
+          (id) => !setNuevos.has(id) && !mapaGrupos.has(id),
+        );
+        return [...nuevosIds, ...noListados];
+      });
     },
     onConfirmarOrden: () => {
       // El orden se envía al guardar el producto.
@@ -186,14 +213,15 @@ export function FormularioProducto({
     onAnunciar: setAnuncioOrden,
   });
 
+  const precioBaseLeido = leerPrecioClp(precioTexto);
   const vistaPreviaPrecio = useMemo(() => {
-    const precioBase = leerPrecioClp(precioTexto) ?? 0;
+    if (precioBaseLeido === null) return null;
     return calcularVistaPreviaPrecio({
       nombreProducto: nombre,
-      precioBaseClp: precioBase,
+      precioBaseClp: precioBaseLeido,
       grupos: gruposSeleccionadosOrdenados,
     });
-  }, [gruposSeleccionadosOrdenados, nombre, precioTexto]);
+  }, [gruposSeleccionadosOrdenados, nombre, precioBaseLeido]);
 
   const enfocar = (campo: CampoFoco) => {
     if (campo === 'categoriaId') categoriaRef.current?.focus();
@@ -229,6 +257,7 @@ export function FormularioProducto({
   };
 
   const alternarGrupoSeleccionado = (grupoId: string, marcado: boolean) => {
+    casillaGrupoPorEnfocarRef.current = grupoId;
     setGruposSeleccionadosIds((prev) => {
       if (marcado) {
         if (prev.includes(grupoId)) return prev;
@@ -446,7 +475,7 @@ export function FormularioProducto({
           </div>
         ) : null}
 
-        <form onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
+        <form ref={formularioRef} onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
           <fieldset className="border-0 p-0">
             <legend className="text-base font-semibold text-texto mb-4">Datos del producto</legend>
             <div className="space-y-4">
@@ -598,6 +627,7 @@ export function FormularioProducto({
                           return (
                             <li
                               key={grupo.id}
+                              data-grupo-id={grupo.id}
                               ref={ordenGruposSeleccionados.registrarFila(grupo.id)}
                               className={`flex items-center gap-2 rounded-control border border-marca bg-marca-suave p-1 ${
                                 arrastrando ? 'opacity-80 shadow-panel' : ''
@@ -636,7 +666,7 @@ export function FormularioProducto({
                     {gruposNoSeleccionados.length > 0 ? (
                       <ul className="space-y-2" aria-label="Otros grupos de opciones">
                         {gruposNoSeleccionados.map((grupo) => (
-                          <li key={grupo.id}>
+                          <li key={grupo.id} data-grupo-id={grupo.id}>
                             <Casilla
                               etiqueta={grupo.nombre}
                               descripcion={describirReglaSeleccion(
@@ -673,7 +703,11 @@ export function FormularioProducto({
                     <h3 className="text-sm font-semibold text-texto">
                       Así lo verá tu cliente
                     </h3>
-                    {vistaPreviaPrecio.tipo === 'ok' ? (
+                    {vistaPreviaPrecio === null ? (
+                      <p className="text-sm text-texto-secundario">
+                        Ingresa el precio para ver un ejemplo.
+                      </p>
+                    ) : vistaPreviaPrecio.tipo === 'ok' ? (
                       <>
                         <p className="text-sm font-medium text-texto break-words">
                           {vistaPreviaPrecio.textoFormula}

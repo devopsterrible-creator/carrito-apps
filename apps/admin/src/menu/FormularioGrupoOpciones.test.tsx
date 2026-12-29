@@ -158,4 +158,88 @@ describe('FormularioGrupoOpciones', () => {
       });
     });
   });
+
+  it('al deshacer varias opciones quitadas (en mismo orden, inverso o tras mover/agregar) restaura el orden relativo sin duplicar ni perder ninguna', async () => {
+    const leerNombres = () =>
+      screen
+        .getAllByLabelText(/^Nombre de opción /)
+        .map((el) => (el as HTMLInputElement).value);
+
+    const grupo: GrupoOpciones = {
+      id: 'grp-agregados',
+      nombre: 'Agregados',
+      minSeleccion: 0,
+      maxSeleccion: 3,
+      opciones: [
+        { id: 'op-palta', nombre: 'Palta extra', precioExtraClp: 800, disponible: true },
+        { id: 'op-queso', nombre: 'Queso', precioExtraClp: 600, disponible: true },
+        { id: 'op-tocino', nombre: 'Tocino', precioExtraClp: 900, disponible: true },
+      ],
+    };
+
+    // Caso 1: mismo orden (quita Palta extra, quita Queso, deshace Palta extra, deshace Queso)
+    const { unmount } = render(
+      <FormularioGrupoOpciones
+        modo="editar"
+        grupoInicial={grupo}
+        servicio={crearServicioStub()}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Palta extra' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Queso' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer quitar Palta extra' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer quitar Queso' }));
+    expect(leerNombres()).toEqual(['Palta extra', 'Queso', 'Tocino']);
+    unmount();
+
+    // Caso 2: orden inverso
+    const { unmount: unmount2 } = render(
+      <FormularioGrupoOpciones
+        modo="editar"
+        grupoInicial={grupo}
+        servicio={crearServicioStub()}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Palta extra' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Queso' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer quitar Queso' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer quitar Palta extra' }));
+    expect(leerNombres()).toEqual(['Palta extra', 'Queso', 'Tocino']);
+    unmount2();
+
+    // Caso 3: después de mover Tocino y agregar una opción nueva
+    render(
+      <FormularioGrupoOpciones
+        modo="editar"
+        grupoInicial={grupo}
+        servicio={crearServicioStub()}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Queso' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: /Mover Tocino/i }), {
+      key: 'ArrowUp',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar opción' }));
+    fireEvent.change(screen.getByLabelText('Nombre de opción 3'), {
+      target: { value: 'Huevo' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer quitar Queso' }));
+
+    const finales = leerNombres();
+    expect(finales).toHaveLength(4);
+    expect(new Set(finales).size).toBe(4);
+    expect(finales).toContain('Palta extra');
+    expect(finales).toContain('Queso');
+    expect(finales).toContain('Tocino');
+    expect(finales).toContain('Huevo');
+  });
 });

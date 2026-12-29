@@ -36,11 +36,13 @@ export function VistaOpciones({
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [errorGrupo, setErrorGrupo] = useState<{ grupoId: string; mensaje: string } | null>(null);
   const [avisoLocal, setAvisoLocal] = useState<string | null>(null);
 
   const cargaIdRef = useRef(0);
   const tituloRef = useRef<HTMLHeadingElement | null>(null);
   const onGruposCargadosRef = useRef(onGruposCargados);
+  const mapaOpcionAGrupoRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     onGruposCargadosRef.current = onGruposCargados;
@@ -72,9 +74,17 @@ export function VistaOpciones({
           })),
         );
       },
-      onError: (mensaje) => setErrorAccion(mensaje),
+      onError: (mensaje, opcionId) => {
+        const grupoId = mapaOpcionAGrupoRef.current.get(opcionId);
+        if (grupoId) {
+          setErrorGrupo({ grupoId, mensaje });
+        } else {
+          setErrorAccion(mensaje);
+        }
+      },
       onInicio: () => {
         setErrorAccion(null);
+        setErrorGrupo(null);
         setAvisoLocal(null);
       },
     });
@@ -90,11 +100,14 @@ export function VistaOpciones({
         servicio.listarGrupos(cursor),
       );
       if (cargaIdRef.current !== idActual) return;
+      const mapa = new Map<string, string>();
       for (const grupo of lista) {
         for (const op of grupo.opciones) {
+          mapa.set(op.id, grupo.id);
           registrarOpcionConfirmada(op.id, op.disponible);
         }
       }
+      mapaOpcionAGrupoRef.current = mapa;
       setGrupos(lista);
     } catch (error: unknown) {
       if (cargaIdRef.current !== idActual) return;
@@ -201,6 +214,15 @@ export function VistaOpciones({
                   Editar
                 </Boton>
               </div>
+
+              {errorGrupo?.grupoId === grupo.id ? (
+                <div
+                  role="alert"
+                  className="rounded-control border border-error bg-error-suave px-3 py-2.5 text-sm text-error"
+                >
+                  {errorGrupo.mensaje}
+                </div>
+              ) : null}
 
               <ul
                 className="divide-y divide-borde rounded-panel border border-borde bg-superficie"

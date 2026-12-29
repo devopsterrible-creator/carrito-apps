@@ -34,7 +34,6 @@ interface FilaOpcion {
 
 interface OpcionQuitada {
   fila: FilaOpcion;
-  indice: number;
 }
 
 interface ErroresGrupo {
@@ -79,6 +78,9 @@ export function FormularioGrupoOpciones({
   onCancelar,
 }: FormularioGrupoOpcionesProps) {
   const seqClaveRef = useRef(0);
+  const ordenInicialPorClaveRef = useRef<Map<string, number>>(
+    new Map((grupoInicial?.opciones ?? []).map((op, idx) => [op.id, idx])),
+  );
   const crearClave = () => {
     seqClaveRef.current += 1;
     return `fila-op-${seqClaveRef.current}`;
@@ -199,7 +201,11 @@ export function FormularioGrupoOpciones({
     setFilas(siguientes);
 
     if (fila.id !== null) {
-      setQuitadasGuardadas((prev) => [...prev, { fila, indice }]);
+      setQuitadasGuardadas((prev) =>
+        prev.some((item) => item.fila.clave === fila.clave)
+          ? prev
+          : [...prev, { fila }],
+      );
     }
 
     if (siguientes[indice]) {
@@ -223,13 +229,26 @@ export function FormularioGrupoOpciones({
 
     setQuitadasGuardadas((prev) => prev.filter((item) => item.fila.clave !== clave));
     setFilas((prev) => {
-      const copia = [...prev];
-      const destino = Math.min(Math.max(registro.indice, 0), copia.length);
-      copia.splice(destino, 0, {
+      if (prev.some((item) => item.clave === clave)) return prev;
+      const restaurada: FilaOpcion = {
         ...registro.fila,
         errorNombre: undefined,
         errorPrecio: undefined,
+      };
+      const posObjetivo = ordenInicialPorClaveRef.current.get(clave);
+      if (posObjetivo === undefined) {
+        return [...prev, restaurada];
+      }
+      const copia = [...prev];
+      const destino = copia.findIndex((item) => {
+        const posItem = ordenInicialPorClaveRef.current.get(item.clave);
+        return posItem !== undefined && posItem > posObjetivo;
       });
+      if (destino === -1) {
+        copia.push(restaurada);
+      } else {
+        copia.splice(destino, 0, restaurada);
+      }
       return copia;
     });
     focoPendienteRef.current = { tipo: 'nombreOpcion', clave };
