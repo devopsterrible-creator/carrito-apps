@@ -33,6 +33,7 @@ import {
   FormularioGrupoOpciones,
   FormularioProducto,
   VistaCarta,
+  VistaCartelesQr,
   VistaCombos,
   VistaOpciones,
   buscarEnPaginas,
@@ -44,6 +45,7 @@ import {
   type ServicioMenu,
   type TipoProducto,
 } from './menu';
+import type { ServicioLocal } from './local';
 
 const GRUPOS_ADMIN: GrupoNavegacion[] = [
   {
@@ -609,12 +611,14 @@ function ContenidoAdmin({
   franjaSuperior,
   servicioPersonal,
   servicioMenu,
+  servicioLocal,
 }: {
   ruta: string;
   navegar: (nuevaRuta: string) => void;
   franjaSuperior?: ReactNode;
   servicioPersonal?: ServicioPersonal | null;
   servicioMenu?: ServicioMenu | null;
+  servicioLocal?: ServicioLocal | null;
 }) {
   const { sesion, salir } = useSesion();
   const [busqueda, setBusqueda] = useState('');
@@ -1096,6 +1100,24 @@ function ContenidoAdmin({
       );
     }
 
+    if (seccionActiva === 'mesas') {
+      if (!servicioLocal) {
+        return (
+          <Tarjeta as="section" vidrio className="p-5 space-y-3">
+            <h1 className="text-xl font-semibold text-texto">Carteles QR</h1>
+            <div
+              role="alert"
+              className="rounded-control border border-alerta bg-alerta-suave px-3 py-3 text-sm text-alerta-texto"
+            >
+              {MENSAJE_SERVICIO_NO_DISPONIBLE}
+            </div>
+          </Tarjeta>
+        );
+      }
+
+      return <VistaCartelesQr servicio={servicioLocal} />;
+    }
+
     return (
       <Tarjeta as="section" vidrio className="p-5">
         <h1 className="text-xl font-semibold text-texto">{etiquetaActiva}</h1>
@@ -1169,6 +1191,7 @@ export interface AplicacionAdminProps {
   servicio: ServicioSesion | null;
   servicioPersonal?: ServicioPersonal | null;
   servicioMenu?: ServicioMenu | null;
+  servicioLocal?: ServicioLocal | null;
   franjaSuperior?: ReactNode;
 }
 
@@ -1176,6 +1199,7 @@ export function AplicacionAdmin({
   servicio,
   servicioPersonal = null,
   servicioMenu = null,
+  servicioLocal = null,
   franjaSuperior,
 }: AplicacionAdminProps) {
   const { ruta, navegar } = useRuta();
@@ -1205,6 +1229,7 @@ export function AplicacionAdmin({
           franjaSuperior={franjaSuperior}
           servicioPersonal={servicioPersonal}
           servicioMenu={servicioMenu}
+          servicioLocal={servicioLocal}
         />
       </FlujoAcceso>
     </ProveedorSesion>

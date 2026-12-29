@@ -1,2 +1,27 @@
 @import "tailwindcss";
 @import "@carrito/ui-tokens/tokens.css";
+
+.cartel-qr-hoja-impresion {
+  display: none;
+}
+
+@page cartel {
+  size: letter portrait;
+  margin: 0;
+}
+
+@media print {
+  body.tiene-cartel-qr > #raiz {
+    display: none !important;
+  }
+
+  body.tiene-cartel-qr > .cartel-qr-hoja-impresion {
+    display: flex !important;
+    page: cartel;
+    width: 8.5in;
+    height: 11in;
+    overflow: hidden;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

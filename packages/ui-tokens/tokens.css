@@ -55,6 +55,10 @@
   --color-qr-fondo: #ffffff;
   --color-qr-tinta: #1c1917;
 
+  /* Cartel QR imprimible: blanco y negro puros para máximo contraste al imprimir. */
+  --color-cartel-fondo: #ffffff;
+  --color-cartel-tinta: #000000;
+
   /* Radios. */
   --radius-control: 8px;
   --radius-panel: 12px;

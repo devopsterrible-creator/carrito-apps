@@ -42,7 +42,7 @@ describe('AplicacionAdmin', () => {
     // Al navegar a otra sección cambia la URL
     fireEvent.click(screen.getByRole('button', { name: 'Mesas y QR' }));
     expect(window.location.pathname).toBe('/mesas');
-    expect(screen.getByRole('heading', { level: 1, name: 'Mesas y QR' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Carteles QR' })).toBeTruthy();
   });
 
   it('rechaza perfiles sin rol administracion y permite cerrar sesión', async () => {
@@ -552,5 +552,46 @@ describe('AplicacionAdmin', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Agregar combo' })).toBeTruthy();
     });
     expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('');
+  });
+
+  it('muestra el cartel QR en /mesas con el servicio de locales simulado y aviso sin servicio', async () => {
+    const { crearServicioLocalSimulado } = await import('./local/simulado');
+    const servicioLocal = crearServicioLocalSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/mesas');
+    const { unmount } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioLocal={null} />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Carteles QR' })).toBeTruthy();
+      expect(screen.getByText('El servicio no está disponible por ahora.')).toBeTruthy();
+    });
+    unmount();
+
+    render(<AplicacionAdmin servicio={servicioSesion} servicioLocal={servicioLocal} />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: 'Escanea y pide' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Abrir la carta' }).getAttribute('href')).toBe(
+        'https://ejemplo.cl/local-centro',
+      );
+    });
   });
 });
