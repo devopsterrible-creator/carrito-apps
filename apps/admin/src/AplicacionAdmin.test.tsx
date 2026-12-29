@@ -405,4 +405,113 @@ describe('AplicacionAdmin', () => {
       ).toBeTruthy();
     });
   });
+
+  it('navega a Combos y promociones, crea combo, bloquea cruce producto/combo y maneja rutas directas', async () => {
+    const { crearServicioMenuSimulado } = await import('./menu/simulado');
+    const servicioMenu = crearServicioMenuSimulado({
+      demoraMs: 0,
+      ahora: () => new Date('2026-12-28T15:00:00Z'),
+    });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/carta');
+    const { unmount } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+
+    const tabCombos = await screen.findByRole('link', { name: 'Combos y promociones' });
+    fireEvent.click(tabCombos);
+    expect(window.location.pathname).toBe('/carta/combos');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: 'Combos y promociones' }).getAttribute('aria-current'),
+      ).toBe('page');
+      expect(screen.getByText('Combo Demo Uno')).toBeTruthy();
+    });
+
+    // Crear combo
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+    expect(window.location.pathname).toBe('/carta/combos/nuevo');
+    fireEvent.change(await screen.findByLabelText('Nombre'), {
+      target: { value: 'Combo Especial' },
+    });
+    fireEvent.change(screen.getByLabelText('Qué trae'), {
+      target: { value: '2 sándwiches + bebida' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '9900' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/carta/combos');
+      expect(screen.getByRole('status').textContent).toBe(
+        'Agregamos Combo Especial a tus combos.',
+      );
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: 'Carta' }),
+      );
+    });
+    unmount();
+
+    // Producto común en /carta/combos/ID -> No encontramos este combo
+    window.history.replaceState(null, '', '/carta/combos/prod-1');
+    const { unmount: unmount2 } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos este combo' }),
+      ).toBeTruthy();
+    });
+    unmount2();
+
+    // Combo en /carta/productos/ID -> No encontramos este producto
+    window.history.replaceState(null, '', '/carta/productos/combo-1');
+    const { unmount: unmount3 } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos este producto' }),
+      ).toBeTruthy();
+    });
+    unmount3();
+
+    // Ruta mal formada en combos
+    window.history.replaceState(null, '', '/carta/combos/%E0');
+    const { unmount: unmount4 } = render(
+      <AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'No encontramos este combo' }),
+      ).toBeTruthy();
+    });
+    unmount4();
+
+    // Combo en página 2
+    window.history.replaceState(null, '', '/carta/combos/combo-12');
+    render(<AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Editar Combo Demo 12' }),
+      ).toBeTruthy();
+    });
+  });
 });

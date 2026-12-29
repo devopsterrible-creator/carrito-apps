@@ -12,6 +12,7 @@ export type PaginaProductos = components['schemas']['PaginaOfProducto'];
 export type TipoProducto = components['schemas']['TipoProducto'];
 export type Disponibilidad = components['schemas']['Disponibilidad'];
 export type FotoGuardada = components['schemas']['FotoGuardada'];
+export type Vigencia = components['schemas']['Vigencia'];
 
 export type GrupoOpciones = components['schemas']['GrupoOpciones'];
 export type Opcion = components['schemas']['Opcion'];

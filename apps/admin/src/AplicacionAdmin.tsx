@@ -33,6 +33,7 @@ import {
   FormularioGrupoOpciones,
   FormularioProducto,
   VistaCarta,
+  VistaCombos,
   VistaOpciones,
   buscarEnPaginas,
   cargarTodasPaginas,
@@ -41,6 +42,7 @@ import {
   type GrupoOpciones,
   type Producto,
   type ServicioMenu,
+  type TipoProducto,
 } from './menu';
 
 const GRUPOS_ADMIN: GrupoNavegacion[] = [
@@ -235,6 +237,7 @@ function EditorPersonaPorRuta({
 
 function EditorProductoPorRuta({
   idProducto,
+  tipoEsperado = 'producto',
   productoEnCache,
   categoriasEnCache,
   servicio,
@@ -242,15 +245,28 @@ function EditorProductoPorRuta({
   onVolver,
 }: {
   idProducto: string;
+  tipoEsperado?: TipoProducto;
   productoEnCache?: Producto;
   categoriasEnCache: Categoria[];
   servicio: ServicioMenu;
   onGuardado: (producto: Producto) => void;
   onVolver: () => void;
 }) {
-  const [producto, setProducto] = useState<Producto | null>(productoEnCache ?? null);
+  const esCombo = tipoEsperado === 'combo';
+  const textoVolver = esCombo ? 'Volver a combos' : 'Volver a la carta';
+  const textoNoEncontrado = esCombo
+    ? 'No encontramos este combo'
+    : 'No encontramos este producto';
+  const cacheValido =
+    productoEnCache &&
+    productoEnCache.id === idProducto &&
+    productoEnCache.tipo === tipoEsperado
+      ? productoEnCache
+      : undefined;
+
+  const [producto, setProducto] = useState<Producto | null>(cacheValido ?? null);
   const [categorias, setCategorias] = useState<Categoria[]>(categoriasEnCache);
-  const [buscando, setBuscando] = useState(!productoEnCache || categoriasEnCache.length === 0);
+  const [buscando, setBuscando] = useState(!cacheValido || categoriasEnCache.length === 0);
   const [noEncontrado, setNoEncontrado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reintentoTick, setReintentoTick] = useState(0);
@@ -270,8 +286,8 @@ function EditorProductoPorRuta({
         if (!activo) return;
         setCategorias(listaCategorias);
 
-        if (productoEnCache && productoEnCache.id === idProducto) {
-          setProducto(productoEnCache);
+        if (cacheValido) {
+          setProducto(cacheValido);
           return;
         }
 
@@ -280,7 +296,7 @@ function EditorProductoPorRuta({
           (item) => item.id === idProducto,
         );
         if (!activo) return;
-        if (encontrado) {
+        if (encontrado && encontrado.tipo === tipoEsperado) {
           setProducto(encontrado);
         } else {
           setNoEncontrado(true);
@@ -297,14 +313,14 @@ function EditorProductoPorRuta({
     return () => {
       activo = false;
     };
-  }, [categoriasEnCache, idProducto, productoEnCache, reintentoTick, servicio]);
+  }, [cacheValido, categoriasEnCache, idProducto, reintentoTick, servicio, tipoEsperado]);
 
   if (buscando) {
     return (
       <Tarjeta as="section" vidrio className="p-5 space-y-2 max-w-2xl">
         <h1 className="text-xl font-semibold text-texto">Carta</h1>
         <p role="status" className="text-sm text-texto-secundario">
-          Cargando producto…
+          {esCombo ? 'Cargando combo…' : 'Cargando producto…'}
         </p>
       </Tarjeta>
     );
@@ -325,7 +341,7 @@ function EditorProductoPorRuta({
             Reintentar
           </Boton>
           <Boton variante="fantasma" onClick={onVolver}>
-            Volver a la carta
+            {textoVolver}
           </Boton>
         </div>
       </Tarjeta>
@@ -335,12 +351,14 @@ function EditorProductoPorRuta({
   if (noEncontrado || !producto) {
     return (
       <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
-        <h1 className="text-xl font-semibold text-texto">No encontramos este producto</h1>
+        <h1 className="text-xl font-semibold text-texto">{textoNoEncontrado}</h1>
         <p className="text-sm text-texto-secundario">
-          Puede que el enlace sea antiguo o que el producto ya no esté disponible.
+          {esCombo
+            ? 'Puede que el enlace sea antiguo o que el combo ya no esté disponible.'
+            : 'Puede que el enlace sea antiguo o que el producto ya no esté disponible.'}
         </p>
         <Boton variante="secundario" onClick={onVolver}>
-          Volver a la carta
+          {textoVolver}
         </Boton>
       </Tarjeta>
     );
@@ -349,6 +367,7 @@ function EditorProductoPorRuta({
   return (
     <FormularioProducto
       modo="editar"
+      tipo={tipoEsperado}
       categorias={categorias}
       productoInicial={producto}
       servicio={servicio}
@@ -359,18 +378,22 @@ function EditorProductoPorRuta({
 }
 
 function NuevoProductoPorRuta({
+  tipo = 'producto',
   categoriasEnCache,
   categoriaInicialId,
   servicio,
   onGuardado,
   onVolver,
 }: {
+  tipo?: TipoProducto;
   categoriasEnCache: Categoria[];
   categoriaInicialId?: string;
   servicio: ServicioMenu;
   onGuardado: (producto: Producto) => void;
   onVolver: () => void;
 }) {
+  const esCombo = tipo === 'combo';
+  const textoVolver = esCombo ? 'Volver a combos' : 'Volver a la carta';
   const [categorias, setCategorias] = useState<Categoria[]>(categoriasEnCache);
   const [cargando, setCargando] = useState(categoriasEnCache.length === 0);
   const [error, setError] = useState<string | null>(null);
@@ -425,7 +448,7 @@ function NuevoProductoPorRuta({
             Reintentar
           </Boton>
           <Boton variante="fantasma" onClick={onVolver}>
-            Volver a la carta
+            {textoVolver}
           </Boton>
         </div>
       </Tarjeta>
@@ -435,12 +458,16 @@ function NuevoProductoPorRuta({
   if (categorias.length === 0) {
     return (
       <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
-        <h1 className="text-xl font-semibold text-texto">Agregar producto</h1>
+        <h1 className="text-xl font-semibold text-texto">
+          {esCombo ? 'Agregar combo' : 'Agregar producto'}
+        </h1>
         <p className="text-sm text-texto-secundario">
-          Tu carta está vacía. Crea primero una categoría para poder agregar productos.
+          {esCombo
+            ? 'Primero crea una categoría en la pestaña Productos.'
+            : 'Tu carta está vacía. Crea primero una categoría para poder agregar productos.'}
         </p>
         <Boton variante="secundario" onClick={onVolver}>
-          Volver a la carta
+          {textoVolver}
         </Boton>
       </Tarjeta>
     );
@@ -449,6 +476,7 @@ function NuevoProductoPorRuta({
   return (
     <FormularioProducto
       modo="crear"
+      tipo={tipo}
       categorias={categorias}
       categoriaInicialId={categoriaInicialId}
       servicio={servicio}
@@ -606,6 +634,10 @@ function ContenidoAdmin({
   const [claveFocoTituloOpciones, setClaveFocoTituloOpciones] = useState(0);
   const [gruposCache, setGruposCache] = useState<Map<string, GrupoOpciones>>(() => new Map());
 
+  const [avisoCombos, setAvisoCombos] = useState<string | null>(null);
+  const [claveRecargaCombos, setClaveRecargaCombos] = useState(0);
+  const [claveFocoTituloCombos, setClaveFocoTituloCombos] = useState(0);
+
   const seccionActiva = seccionDesdeRuta(ruta);
   const etiquetaActiva = ETIQUETAS_SECCION[seccionActiva] ?? 'Pedidos';
   const nombreUsuario = sesion?.perfil.nombre ?? '';
@@ -648,6 +680,19 @@ function ContenidoAdmin({
     }
   }
 
+  const esVistaCombos = ruta === '/carta/combos';
+  const esNuevoCombo = ruta === '/carta/combos/nuevo';
+  const coincidenciaEditarCombo = /^\/carta\/combos\/([^/]+)$/.exec(ruta);
+  let idEditarCombo: string | null = null;
+  let rutaComboMalFormada = false;
+  if (coincidenciaEditarCombo && coincidenciaEditarCombo[1] !== 'nuevo') {
+    try {
+      idEditarCombo = decodeURIComponent(coincidenciaEditarCombo[1]);
+    } catch {
+      rutaComboMalFormada = true;
+    }
+  }
+
   const rutaShell = esNuevoPersonal
     ? ['Administración', 'Personal', 'Agregar persona']
     : idEditarPersonal || rutaPersonaMalFormada
@@ -662,7 +707,13 @@ function ContenidoAdmin({
               ? ['Administración', 'Carta', 'Opciones', 'Editar']
               : esVistaOpciones
                 ? ['Administración', 'Carta', 'Opciones']
-                : ['Administración', etiquetaActiva];
+                : esNuevoCombo
+                  ? ['Administración', 'Carta', 'Combos y promociones', 'Agregar combo']
+                  : idEditarCombo || rutaComboMalFormada
+                    ? ['Administración', 'Carta', 'Combos y promociones', 'Editar']
+                    : esVistaCombos
+                      ? ['Administración', 'Carta', 'Combos y promociones']
+                      : ['Administración', etiquetaActiva];
 
   const registrarPersonasCargadas = useCallback((lista: Persona[]) => {
     setPersonasCache((prev) => {
@@ -698,6 +749,7 @@ function ContenidoAdmin({
     (destino: string) => {
       setAvisoCarta(null);
       setAvisoOpciones(null);
+      setAvisoCombos(null);
       navegar(destino);
     },
     [navegar],
@@ -710,6 +762,7 @@ function ContenidoAdmin({
     if (id !== 'carta') {
       setAvisoCarta(null);
       setAvisoOpciones(null);
+      setAvisoCombos(null);
     }
     navegar(`/${id}`);
   };
@@ -914,6 +967,80 @@ function ContenidoAdmin({
               navegar('/carta/opciones');
             }}
             onVolver={() => navegar('/carta/opciones')}
+          />
+        );
+      }
+
+      if (esNuevoCombo) {
+        return (
+          <NuevoProductoPorRuta
+            tipo="combo"
+            categoriasEnCache={categoriasCache}
+            servicio={servicioMenu}
+            onGuardado={(creado) => {
+              setProductosCache((prev) => new Map(prev).set(creado.id, creado));
+              setAvisoCombos(`Agregamos ${creado.nombre} a tus combos.`);
+              setClaveRecargaCombos((n) => n + 1);
+              setClaveFocoTituloCombos((n) => n + 1);
+              navegar('/carta/combos');
+            }}
+            onVolver={() => navegar('/carta/combos')}
+          />
+        );
+      }
+
+      if (rutaComboMalFormada) {
+        return (
+          <Tarjeta as="section" vidrio className="p-5 space-y-4 max-w-2xl">
+            <h1 className="text-xl font-semibold text-texto">No encontramos este combo</h1>
+            <p className="text-sm text-texto-secundario">
+              Puede que el enlace sea antiguo o que el combo ya no esté disponible.
+            </p>
+            <Boton variante="secundario" onClick={() => navegar('/carta/combos')}>
+              Volver a combos
+            </Boton>
+          </Tarjeta>
+        );
+      }
+
+      if (idEditarCombo) {
+        return (
+          <EditorProductoPorRuta
+            idProducto={idEditarCombo}
+            tipoEsperado="combo"
+            productoEnCache={productosCache.get(idEditarCombo)}
+            categoriasEnCache={categoriasCache}
+            servicio={servicioMenu}
+            onGuardado={(actualizado) => {
+              setProductosCache((prev) => new Map(prev).set(actualizado.id, actualizado));
+              setAvisoCombos(`Guardamos los cambios de ${actualizado.nombre}.`);
+              setClaveRecargaCombos((n) => n + 1);
+              setClaveFocoTituloCombos((n) => n + 1);
+              navegar('/carta/combos');
+            }}
+            onVolver={() => navegar('/carta/combos')}
+          />
+        );
+      }
+
+      if (esVistaCombos) {
+        return (
+          <VistaCombos
+            servicio={servicioMenu}
+            aviso={avisoCombos}
+            claveRecarga={claveRecargaCombos}
+            claveFocoTitulo={claveFocoTituloCombos}
+            onCombosCargados={registrarProductosCargados}
+            onNavegarPestana={navegarPestanaCarta}
+            onAgregarCombo={() => {
+              setAvisoCombos(null);
+              navegar('/carta/combos/nuevo');
+            }}
+            onEditarCombo={(combo) => {
+              setAvisoCombos(null);
+              setProductosCache((prev) => new Map(prev).set(combo.id, combo));
+              navegar(`/carta/combos/${encodeURIComponent(combo.id)}`);
+            }}
           />
         );
       }
