@@ -9,6 +9,7 @@ import { cargarTodasPaginas } from './tipos';
 const TITULO_CARTEL_CARTA = 'Escanea y pide';
 const INSTRUCCION_CARTEL_CARTA = 'Apunta con la cámara de tu celular y abre la carta.';
 const ESPERA_MAXIMA_LOGO_MS = 3000;
+const ESPERA_POST_IMPRESION_MS = 2000;
 
 export function esUrlCartaValida(valor: string): boolean {
   try {
@@ -30,20 +31,44 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [preparandoImpresion, setPreparandoImpresion] = useState(false);
+  const [logosConError, setLogosConError] = useState<Set<string>>(() => new Set());
 
   const cargaIdRef = useRef(0);
   const imprimiendoRef = useRef(false);
-  const estadoLogoRef = useRef<'sin_logo' | 'cargando' | 'cargado' | 'error'>('sin_logo');
-  const resolversLogoRef = useRef<Array<() => void>>([]);
+  const montadoRef = useRef(true);
+  const limpiarImpresionRef = useRef<(() => void) | null>(null);
+  const logosResueltosRef = useRef<Set<string>>(new Set());
+  const resolversLogoRef = useRef<Map<string, Array<() => void>>>(new Map());
 
-  const notificarLogoListo = useCallback((estado: 'cargado' | 'error') => {
-    estadoLogoRef.current = estado;
-    const pendientes = resolversLogoRef.current;
-    resolversLogoRef.current = [];
-    for (const resolver of pendientes) {
-      resolver();
-    }
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+      limpiarImpresionRef.current?.();
+    };
   }, []);
+
+  const notificarLogoListo = useCallback(
+    (url: string, estado: 'cargado' | 'error') => {
+      logosResueltosRef.current.add(url);
+      if (estado === 'error') {
+        setLogosConError((prev) => {
+          if (prev.has(url)) return prev;
+          const copia = new Set(prev);
+          copia.add(url);
+          return copia;
+        });
+      }
+      const pendientes = resolversLogoRef.current.get(url);
+      if (pendientes) {
+        resolversLogoRef.current.delete(url);
+        for (const resolver of pendientes) {
+          resolver();
+        }
+      }
+    },
+    [],
+  );
 
   const cargarLocales = useCallback(async () => {
     const idActual = cargaIdRef.current + 1;
@@ -76,16 +101,12 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
   }, [cargarLocales]);
 
   const localActivo = locales.find((item) => item.id === localId) ?? locales[0] ?? null;
-  const urlValida = localActivo ? esUrlCartaValida(localActivo.urlCarta) : false;
-
-  useEffect(() => {
-    if (!localActivo?.logoUrl) {
-      notificarLogoListo('cargado');
-      estadoLogoRef.current = 'sin_logo';
-    } else {
-      estadoLogoRef.current = 'cargando';
-    }
-  }, [localActivo?.id, localActivo?.logoUrl, notificarLogoListo]);
+  const urlRecortada = localActivo ? localActivo.urlCarta.trim() : '';
+  const urlValida = urlRecortada ? esUrlCartaValida(urlRecortada) : false;
+  const logoUrlVisible =
+    localActivo?.logoUrl && !logosConError.has(localActivo.logoUrl)
+      ? localActivo.logoUrl
+      : null;
 
   useEffect(() => {
     if (!localActivo || !urlValida) {
@@ -98,9 +119,9 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
     };
   }, [localActivo, urlValida]);
 
-  const esperarLogo = () =>
+  const esperarLogo = (url: string | null) =>
     new Promise<void>((resolve) => {
-      if (estadoLogoRef.current !== 'cargando') {
+      if (!url || logosResueltosRef.current.has(url)) {
         resolve();
         return;
       }
@@ -112,7 +133,9 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
         resolve();
       };
       const temporizador = setTimeout(finalizar, ESPERA_MAXIMA_LOGO_MS);
-      resolversLogoRef.current.push(finalizar);
+      const lista = resolversLogoRef.current.get(url) ?? [];
+      lista.push(finalizar);
+      resolversLogoRef.current.set(url, lista);
     });
 
   const manejarImprimir = async () => {
@@ -121,20 +144,43 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
     setPreparandoImpresion(true);
 
     const tituloAnterior = document.title;
-    const restaurarTitulo = () => {
+    let finalizado = false;
+    let temporizadorPost: ReturnType<typeof setTimeout> | null = null;
+
+    const finalizarImpresion = () => {
+      if (finalizado) return;
+      finalizado = true;
+      if (temporizadorPost !== null) {
+        clearTimeout(temporizadorPost);
+        temporizadorPost = null;
+      }
+      window.removeEventListener('afterprint', finalizarImpresion);
       document.title = tituloAnterior;
+      limpiarImpresionRef.current = null;
+      imprimiendoRef.current = false;
+      if (montadoRef.current) {
+        setPreparandoImpresion(false);
+      }
     };
 
+    limpiarImpresionRef.current = finalizarImpresion;
+
+    await esperarLogo(localActivo.logoUrl);
+    if (!montadoRef.current || finalizado) {
+      finalizarImpresion();
+      return;
+    }
+
+    document.title = `Cartel QR - ${localActivo.nombre}`;
+    window.addEventListener('afterprint', finalizarImpresion, { once: true });
+
     try {
-      await esperarLogo();
-      document.title = `Cartel QR - ${localActivo.nombre}`;
-      window.addEventListener('afterprint', restaurarTitulo, { once: true });
       window.print();
-    } finally {
-      window.removeEventListener('afterprint', restaurarTitulo);
-      restaurarTitulo();
-      imprimiendoRef.current = false;
-      setPreparandoImpresion(false);
+      if (!finalizado) {
+        temporizadorPost = setTimeout(finalizarImpresion, ESPERA_POST_IMPRESION_MS);
+      }
+    } catch {
+      finalizarImpresion();
     }
   };
 
@@ -213,11 +259,11 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
               <div className="flex justify-center min-w-0">
                 <CartelQr
                   nombreLocal={localActivo.nombre}
-                  logoUrl={localActivo.logoUrl}
+                  logoUrl={logoUrlVisible}
                   colorMarca={localActivo.colorMarca}
                   titulo={TITULO_CARTEL_CARTA}
                   instruccion={INSTRUCCION_CARTEL_CARTA}
-                  enlace={localActivo.urlCarta}
+                  enlace={urlRecortada}
                   textoAlternativoQr={`Código QR de la carta de ${localActivo.nombre}`}
                   variante="vista"
                   onEstadoLogo={notificarLogoListo}
@@ -234,7 +280,7 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
                 </Boton>
 
                 <a
-                  href={localActivo.urlCarta}
+                  href={urlRecortada}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control border border-borde-fuerte bg-superficie px-4 text-sm font-medium text-texto hover:bg-superficie-sutil outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-marca"
@@ -256,13 +302,14 @@ export function VistaCartelesQr({ servicio }: VistaCartelesQrProps) {
                     >
                       <CartelQr
                         nombreLocal={localActivo.nombre}
-                        logoUrl={localActivo.logoUrl}
+                        logoUrl={logoUrlVisible}
                         colorMarca={localActivo.colorMarca}
                         titulo={TITULO_CARTEL_CARTA}
                         instruccion={INSTRUCCION_CARTEL_CARTA}
-                        enlace={localActivo.urlCarta}
+                        enlace={urlRecortada}
                         textoAlternativoQr={`Código QR de la carta de ${localActivo.nombre}`}
                         variante="impresion"
+                        onEstadoLogo={notificarLogoListo}
                       />
                     </div>,
                     document.body,

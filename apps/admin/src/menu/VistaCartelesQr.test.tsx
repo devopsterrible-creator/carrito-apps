@@ -138,6 +138,7 @@ describe('VistaCartelesQr', () => {
   it('imprime una sola vez aunque haya doble clic y devuelve el título original del documento', async () => {
     const printMock = vi.fn(() => {
       expect(document.title).toBe('Cartel QR - Local Centro');
+      window.dispatchEvent(new Event('afterprint'));
     });
     Object.defineProperty(window, 'print', {
       configurable: true,
@@ -265,5 +266,199 @@ describe('VistaCartelesQr', () => {
     await waitFor(() => {
       expect(screen.getByText('Todavía no tienes locales.')).toBeTruthy();
     });
+  });
+
+  it('dos locales con el mismo logo: carga una vez, cambia de local e imprime sin esperar', async () => {
+    const mismoLogo = 'https://ejemplo.cl/logo-compartido.png';
+    const localA: Local = { ...LOCAL_UNO, id: 'loc-a', nombre: 'Local A', logoUrl: mismoLogo };
+    const localB: Local = { ...LOCAL_DOS, id: 'loc-b', nombre: 'Local B', logoUrl: mismoLogo };
+    const printMock = vi.fn();
+    Object.defineProperty(window, 'print', {
+      configurable: true,
+      writable: true,
+      value: printMock,
+    });
+
+    const servicio: ServicioLocal = {
+      listarLocales: vi.fn(async () => ({ elementos: [localA, localB], siguiente: null })),
+    };
+
+    render(<VistaCartelesQr servicio={servicio} />);
+    await waitFor(() => {
+      expect(obtenerVistaPrevia()).toBeTruthy();
+    });
+
+    // Dispara load una sola vez en Local A
+    fireEvent.load(within(obtenerVistaPrevia()).getByAltText('Logo de Local A'));
+
+    // Cambia a Local B (mismo logo) e imprime -> debe llamar a print sin esperar los 3 s
+    fireEvent.change(screen.getByLabelText('Local'), { target: { value: 'loc-b' } });
+    await waitFor(() => {
+      expect(within(obtenerVistaPrevia()).getByText('Local B')).toBeTruthy();
+    });
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Imprimir cartel' }));
+      await Promise.resolve();
+      expect(printMock).toHaveBeenCalledTimes(1);
+    } finally {
+      window.dispatchEvent(new Event('afterprint'));
+      vi.useRealTimers();
+    }
+  });
+
+  it('si el logo falla desaparece de la vista y de la hoja de impresión, e imprime sin esperar', async () => {
+    const localLogoRoto: Local = {
+      ...LOCAL_UNO,
+      logoUrl: 'https://ejemplo.cl/logo-falla.png',
+    };
+    const printMock = vi.fn();
+    Object.defineProperty(window, 'print', {
+      configurable: true,
+      writable: true,
+      value: printMock,
+    });
+
+    const servicio: ServicioLocal = {
+      listarLocales: vi.fn(async () => ({ elementos: [localLogoRoto], siguiente: null })),
+    };
+
+    render(<VistaCartelesQr servicio={servicio} />);
+    await waitFor(() => {
+      expect(obtenerVistaPrevia()).toBeTruthy();
+    });
+
+    const vista = obtenerVistaPrevia();
+    fireEvent.error(within(vista).getByAltText('Logo de Local Centro'));
+
+    await waitFor(() => {
+      expect(within(vista).queryByAltText('Logo de Local Centro')).toBeNull();
+      const hoja = document.querySelector<HTMLElement>('[data-cartel-variante="impresion"]')!;
+      expect(hoja.querySelector('img')).toBeNull();
+    });
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Imprimir cartel' }));
+      await Promise.resolve();
+      expect(printMock).toHaveBeenCalledTimes(1);
+    } finally {
+      window.dispatchEvent(new Event('afterprint'));
+      vi.useRealTimers();
+    }
+  });
+
+  it('maneja window.print sin detener la página: con afterprint, sin afterprint (2 s), con error y al desmontar', async () => {
+    const servicio: ServicioLocal = {
+      listarLocales: vi.fn(async () => ({ elementos: [LOCAL_UNO], siguiente: null })),
+    };
+
+    // Caso 1: con afterprint (no restaura antes del evento, doble clic llama una sola vez)
+    const printMock = vi.fn();
+    Object.defineProperty(window, 'print', {
+      configurable: true,
+      writable: true,
+      value: printMock,
+    });
+    const { unmount } = render(<VistaCartelesQr servicio={servicio} />);
+    const boton1 = await screen.findByRole('button', { name: 'Imprimir cartel' });
+    fireEvent.click(boton1);
+    await waitFor(() => {
+      expect(printMock).toHaveBeenCalledTimes(1);
+    });
+    expect(document.title).toBe('Cartel QR - Local Centro');
+    fireEvent.click(boton1);
+    expect(printMock).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(document.title).toBe(tituloOriginal);
+    unmount();
+
+    // Caso 2: sin afterprint -> restaura y libera a los 2 segundos
+    printMock.mockClear();
+    const { unmount: unmount2 } = render(<VistaCartelesQr servicio={servicio} />);
+    const boton2 = await screen.findByRole('button', { name: 'Imprimir cartel' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(boton2);
+      await Promise.resolve();
+      expect(printMock).toHaveBeenCalledTimes(1);
+      expect(document.title).toBe('Cartel QR - Local Centro');
+      vi.advanceTimersByTime(1999);
+      expect(document.title).toBe('Cartel QR - Local Centro');
+      vi.advanceTimersByTime(1);
+      expect(document.title).toBe(tituloOriginal);
+    } finally {
+      vi.useRealTimers();
+    }
+    unmount2();
+
+    // Caso 3: window.print lanza error -> restaura y libera de inmediato
+    const printError = vi.fn(() => {
+      throw new Error('fallo de impresión');
+    });
+    Object.defineProperty(window, 'print', {
+      configurable: true,
+      writable: true,
+      value: printError,
+    });
+    const { unmount: unmount3 } = render(<VistaCartelesQr servicio={servicio} />);
+    const boton3 = await screen.findByRole('button', { name: 'Imprimir cartel' });
+    fireEvent.click(boton3);
+    await waitFor(() => {
+      expect(printError).toHaveBeenCalledTimes(1);
+      expect(document.title).toBe(tituloOriginal);
+      expect((boton3 as HTMLButtonElement).disabled).toBe(false);
+    });
+    unmount3();
+
+    // Caso 4: al desmontar antes de afterprint -> restaura título y limpia
+    const printDesmontar = vi.fn();
+    Object.defineProperty(window, 'print', {
+      configurable: true,
+      writable: true,
+      value: printDesmontar,
+    });
+    const { unmount: unmount4 } = render(<VistaCartelesQr servicio={servicio} />);
+    const boton4 = await screen.findByRole('button', { name: 'Imprimir cartel' });
+    fireEvent.click(boton4);
+    await waitFor(() => {
+      expect(printDesmontar).toHaveBeenCalledTimes(1);
+      expect(document.title).toBe('Cartel QR - Local Centro');
+    });
+    unmount4();
+    expect(document.title).toBe(tituloOriginal);
+  });
+
+  it('recorta espacios en urlCarta para QR, texto y enlace', async () => {
+    const localConEspacios: Local = {
+      ...LOCAL_UNO,
+      urlCarta: '  https://ejemplo.cl/local-centro  ',
+    };
+    const servicio: ServicioLocal = {
+      listarLocales: vi.fn(async () => ({
+        elementos: [localConEspacios],
+        siguiente: null,
+      })),
+    };
+
+    render(<VistaCartelesQr servicio={servicio} />);
+    await waitFor(() => {
+      expect(obtenerVistaPrevia()).toBeTruthy();
+    });
+
+    const vista = obtenerVistaPrevia();
+    expect(within(vista).getByText('https://ejemplo.cl/local-centro')).toBeTruthy();
+    const qr = within(vista).getByRole('img', { name: /Código QR de la carta/i });
+    expect(qr.getAttribute('data-qr-valor')).toBe('https://ejemplo.cl/local-centro');
+    expect(screen.getByRole('link', { name: 'Abrir la carta' }).getAttribute('href')).toBe(
+      'https://ejemplo.cl/local-centro',
+    );
+    const qrImpresion = document.querySelector<HTMLElement>(
+      '[data-cartel-variante="impresion"] svg',
+    );
+    expect(qrImpresion?.getAttribute('data-qr-valor')).toBe(
+      'https://ejemplo.cl/local-centro',
+    );
   });
 });

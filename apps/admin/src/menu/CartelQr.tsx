@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CodigoQr } from '@carrito/ui';
 import {
   COLOR_MARCA_POR_DEFECTO,
@@ -15,7 +15,7 @@ export interface CartelQrProps {
   enlace: string;
   textoAlternativoQr: string;
   variante: 'vista' | 'impresion';
-  onEstadoLogo?: (estado: 'cargado' | 'error') => void;
+  onEstadoLogo?: (url: string, estado: 'cargado' | 'error') => void;
 }
 
 /**
@@ -35,16 +35,12 @@ export function CartelQr({
   variante,
   onEstadoLogo,
 }: CartelQrProps) {
-  const [logoConError, setLogoConError] = useState(false);
-
-  useEffect(() => {
-    setLogoConError(false);
-  }, [logoUrl]);
+  const [logoErrorUrl, setLogoErrorUrl] = useState<string | null>(null);
 
   const colorNormalizado = colorMarca ? normalizarHex(colorMarca) : null;
   const colorFranja = colorNormalizado ?? COLOR_MARCA_POR_DEFECTO;
   const colorContrasteFranja = elegirColorSobreMarca(colorFranja);
-  const mostrarLogo = Boolean(logoUrl) && !logoConError;
+  const mostrarLogo = Boolean(logoUrl) && logoUrl !== logoErrorUrl;
   const esImpresion = variante === 'impresion';
 
   return (
@@ -76,10 +72,10 @@ export function CartelQr({
             <img
               src={logoUrl!}
               alt={`Logo de ${nombreLocal}`}
-              onLoad={() => onEstadoLogo?.('cargado')}
+              onLoad={() => onEstadoLogo?.(logoUrl!, 'cargado')}
               onError={() => {
-                setLogoConError(true);
-                onEstadoLogo?.('error');
+                setLogoErrorUrl(logoUrl ?? null);
+                onEstadoLogo?.(logoUrl!, 'error');
               }}
               className={
                 esImpresion
