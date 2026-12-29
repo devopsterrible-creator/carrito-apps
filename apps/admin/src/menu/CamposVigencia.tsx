@@ -2,6 +2,8 @@ import { useId, type Ref } from 'react';
 import { Casilla } from '@carrito/ui';
 import {
   DIAS_SEMANA_ORDENADOS,
+  FECHA_VIGENCIA_MAX,
+  FECHA_VIGENCIA_MIN,
   construirVigencia,
   describirVigencia,
 } from './vigencia';
@@ -14,11 +16,14 @@ export interface CamposVigenciaProps {
   hasta: string;
   diasSemana: number[];
   error?: string;
-  campoConError?: 'desde' | 'hasta';
+  errorDesde?: string;
+  errorHasta?: string;
   disabled?: boolean;
   onCambiarModo: (modo: ModoVigencia) => void;
   onCambiarDesde: (valor: string) => void;
   onCambiarHasta: (valor: string) => void;
+  onBlurDesde?: () => void;
+  onBlurHasta?: () => void;
   onAlternarDia: (dia: number, marcado: boolean) => void;
   desdeRef?: Ref<HTMLInputElement>;
   hastaRef?: Ref<HTMLInputElement>;
@@ -34,11 +39,14 @@ export function CamposVigencia({
   hasta,
   diasSemana,
   error,
-  campoConError,
+  errorDesde,
+  errorHasta,
   disabled,
   onCambiarModo,
   onCambiarDesde,
   onCambiarHasta,
+  onBlurDesde,
+  onBlurHasta,
   onAlternarDia,
   desdeRef,
   hastaRef,
@@ -47,6 +55,8 @@ export function CamposVigencia({
   const idRadioRestringida = useId();
   const idDesde = useId();
   const idHasta = useId();
+  const idErrorDesde = useId();
+  const idErrorHasta = useId();
   const idError = useId();
   const nombreRadio = useId();
 
@@ -54,6 +64,9 @@ export function CamposVigencia({
     modo === 'siempre'
       ? 'Siempre'
       : describirVigencia(construirVigencia({ desde, hasta, diasSemana }));
+
+  const invalidoDesde = Boolean(errorDesde || error);
+  const invalidoHasta = Boolean(errorHasta);
 
   return (
     <fieldset className="border-0 p-0">
@@ -115,17 +128,27 @@ export function CamposVigencia({
                   ref={desdeRef}
                   id={idDesde}
                   type="date"
+                  min={FECHA_VIGENCIA_MIN}
+                  max={FECHA_VIGENCIA_MAX}
                   value={desde}
                   onChange={(e) => onCambiarDesde(e.target.value)}
+                  onBlur={onBlurDesde}
                   disabled={disabled}
-                  aria-invalid={error && campoConError !== 'hasta' ? true : undefined}
-                  aria-describedby={error && campoConError !== 'hasta' ? idError : undefined}
+                  aria-invalid={invalidoDesde ? true : undefined}
+                  aria-describedby={
+                    errorDesde ? idErrorDesde : error ? idError : undefined
+                  }
                   className={`w-full min-h-12 h-12 rounded-control border bg-superficie px-3 text-sm text-texto outline-none focus:ring-2 disabled:opacity-50 ${
-                    error && campoConError !== 'hasta'
+                    invalidoDesde
                       ? 'border-error focus:ring-error'
                       : 'border-borde-fuerte focus:ring-marca'
                   }`}
                 />
+                {errorDesde ? (
+                  <p id={idErrorDesde} role="alert" className="text-xs text-error">
+                    {errorDesde}
+                  </p>
+                ) : null}
               </div>
 
               <div className="block space-y-1">
@@ -136,17 +159,25 @@ export function CamposVigencia({
                   ref={hastaRef}
                   id={idHasta}
                   type="date"
+                  min={FECHA_VIGENCIA_MIN}
+                  max={FECHA_VIGENCIA_MAX}
                   value={hasta}
                   onChange={(e) => onCambiarHasta(e.target.value)}
+                  onBlur={onBlurHasta}
                   disabled={disabled}
-                  aria-invalid={error && campoConError === 'hasta' ? true : undefined}
-                  aria-describedby={error && campoConError === 'hasta' ? idError : undefined}
+                  aria-invalid={invalidoHasta ? true : undefined}
+                  aria-describedby={errorHasta ? idErrorHasta : undefined}
                   className={`w-full min-h-12 h-12 rounded-control border bg-superficie px-3 text-sm text-texto outline-none focus:ring-2 disabled:opacity-50 ${
-                    error && campoConError === 'hasta'
+                    invalidoHasta
                       ? 'border-error focus:ring-error'
                       : 'border-borde-fuerte focus:ring-marca'
                   }`}
                 />
+                {errorHasta ? (
+                  <p id={idErrorHasta} role="alert" className="text-xs text-error">
+                    {errorHasta}
+                  </p>
+                ) : null}
               </div>
             </div>
 

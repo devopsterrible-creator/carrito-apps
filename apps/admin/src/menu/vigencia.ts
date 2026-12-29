@@ -1,5 +1,24 @@
 import type { Vigencia } from './tipos';
 
+export const FECHA_VIGENCIA_MIN = '2020-01-01';
+export const FECHA_VIGENCIA_MAX = '2099-12-31';
+
+export function fechaVigenciaEnRango(fecha: string): boolean {
+  const limpia = fecha.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(limpia)) return false;
+  return limpia >= FECHA_VIGENCIA_MIN && limpia <= FECHA_VIGENCIA_MAX;
+}
+
+export function esVigenciaSiempre(
+  vigencia: Vigencia | null | undefined,
+): boolean {
+  if (!vigencia) return true;
+  const d = vigencia.desde?.trim() || null;
+  const h = vigencia.hasta?.trim() || null;
+  const dias = normalizarDiasSemana(vigencia.diasSemana ?? []);
+  return !d && !h && (dias.length === 0 || dias.length === 7);
+}
+
 export const DIAS_SEMANA_ORDENADOS = [
   { valor: 1, nombre: 'Lunes' },
   { valor: 2, nombre: 'Martes' },
@@ -95,9 +114,14 @@ function describirFechas(desde: string | null, hasta: string | null): string | n
 
 export function describirVigencia(vigencia: Vigencia | null | undefined): string {
   if (!vigencia) return 'Siempre';
+  const desde = vigencia.desde?.trim() || null;
+  const hasta = vigencia.hasta?.trim() || null;
+  if ((desde && !fechaVigenciaEnRango(desde)) || (hasta && !fechaVigenciaEnRango(hasta))) {
+    return 'Revisa las fechas.';
+  }
   const dias = normalizarDiasSemana(vigencia.diasSemana ?? []);
   const textoDias = describirDias(dias);
-  const textoFechas = describirFechas(vigencia.desde ?? null, vigencia.hasta ?? null);
+  const textoFechas = describirFechas(desde, hasta);
 
   if (!textoDias && !textoFechas) return 'Siempre';
   if (textoDias && textoFechas) {

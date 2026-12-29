@@ -209,9 +209,9 @@ export function VistaCombos({
                       </div>
                     )}
 
-                    <div className="flex-1 min-w-[160px] space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium text-texto break-words">
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <p className="font-medium text-texto min-w-0 wrap-anywhere">
                           {combo.nombre}
                         </p>
                         {!combo.visible ? (
@@ -222,7 +222,7 @@ export function VistaCombos({
                         ) : null}
                       </div>
                       {combo.descripcionContenido ? (
-                        <p className="text-xs text-texto-secundario break-words whitespace-pre-line">
+                        <p className="text-xs text-texto-secundario min-w-0 wrap-anywhere whitespace-pre-line">
                           {combo.descripcionContenido}
                         </p>
                       ) : null}

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   construirVigencia,
   describirVigencia,
+  esVigenciaSiempre,
+  fechaVigenciaEnRango,
   formatearFechaVigencia,
   normalizarDiasSemana,
 } from './vigencia';
@@ -110,5 +112,33 @@ describe('vigencia', () => {
       hasta: '2027-01-31',
       diasSemana: [1, 3, 5],
     });
+  });
+
+  it('valida el rango de años 2020-2099 y muestra "Revisa las fechas." si está fuera', () => {
+    expect(fechaVigenciaEnRango('2020-01-01')).toBe(true);
+    expect(fechaVigenciaEnRango('2099-12-31')).toBe(true);
+    expect(fechaVigenciaEnRango('2019-12-31')).toBe(false);
+    expect(fechaVigenciaEnRango('0002-05-10')).toBe(false);
+    expect(fechaVigenciaEnRango('2100-01-01')).toBe(false);
+
+    expect(describirVigencia({ desde: '0002-05-10' })).toBe('Revisa las fechas.');
+    expect(
+      describirVigencia({ diasSemana: [1, 2, 3, 4, 5], hasta: '2100-01-01' }),
+    ).toBe('Revisa las fechas.');
+  });
+
+  it('detecta cuándo un objeto vigencia equivale a Siempre', () => {
+    expect(esVigenciaSiempre(null)).toBe(true);
+    expect(esVigenciaSiempre({})).toBe(true);
+    expect(esVigenciaSiempre({ desde: null, hasta: null, diasSemana: [] })).toBe(true);
+    expect(
+      esVigenciaSiempre({
+        desde: null,
+        hasta: null,
+        diasSemana: [1, 2, 3, 4, 5, 6, 7],
+      }),
+    ).toBe(true);
+    expect(esVigenciaSiempre({ desde: '2027-01-01' })).toBe(false);
+    expect(esVigenciaSiempre({ diasSemana: [1, 2] })).toBe(false);
   });
 });

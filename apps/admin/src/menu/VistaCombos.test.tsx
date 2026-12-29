@@ -190,4 +190,27 @@ describe('VistaCombos', () => {
       expect(within(tarjetaVencido).queryByRole('alert')).toBeNull();
     });
   });
+
+  it('corta nombres largos sin espacios con wrap-anywhere y contenedor min-w-0', async () => {
+    const nombreLargo = 'ComboSuperLargoSinEspaciosParaProbarCelular360px'.repeat(2);
+    const servicio = crearServicioStub({
+      listarProductos: vi.fn(async () => ({
+        elementos: [crearComboPrueba({ nombre: nombreLargo })],
+        siguiente: null,
+      })),
+    });
+
+    render(
+      <VistaCombos
+        servicio={servicio}
+        onAgregarCombo={vi.fn()}
+        onEditarCombo={vi.fn()}
+      />,
+    );
+
+    const texto = await screen.findByText(nombreLargo);
+    expect(texto.className).toContain('wrap-anywhere');
+    expect(texto.className).toContain('min-w-0');
+    expect(texto.parentElement?.className).toContain('min-w-0');
+  });
 });

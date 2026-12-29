@@ -66,8 +66,12 @@ export {
 } from './tipos';
 export {
   DIAS_SEMANA_ORDENADOS,
+  FECHA_VIGENCIA_MAX,
+  FECHA_VIGENCIA_MIN,
   construirVigencia,
   describirVigencia,
+  esVigenciaSiempre,
+  fechaVigenciaEnRango,
   formatearFechaVigencia,
   normalizarDiasSemana,
   type EntradaVigencia,

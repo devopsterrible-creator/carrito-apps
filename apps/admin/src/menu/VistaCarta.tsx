@@ -603,9 +603,9 @@ export function VistaCarta({
                           </div>
                         )}
 
-                        <div className="flex-1 min-w-[160px] space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-medium text-texto break-words">
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <p className="font-medium text-texto min-w-0 wrap-anywhere">
                               {producto.nombre}
                             </p>
                             {!producto.visible ? (
@@ -613,7 +613,7 @@ export function VistaCarta({
                             ) : null}
                           </div>
                           {producto.descripcion ? (
-                            <p className="text-xs text-texto-secundario break-words">
+                            <p className="text-xs text-texto-secundario min-w-0 wrap-anywhere">
                               {producto.descripcion}
                             </p>
                           ) : null}

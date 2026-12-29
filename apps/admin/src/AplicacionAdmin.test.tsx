@@ -514,4 +514,43 @@ describe('AplicacionAdmin', () => {
       ).toBeTruthy();
     });
   });
+
+  it('no comparte el estado del formulario al pasar de /carta/productos/nuevo a /carta/combos/nuevo', async () => {
+    const { crearServicioMenuSimulado } = await import('./menu/simulado');
+    const servicioMenu = crearServicioMenuSimulado({ demoraMs: 0 });
+    const servicioSesion: ServicioSesion = {
+      ingresar: vi.fn(),
+      verificarSegundoFactor: vi.fn(),
+      refrescar: vi.fn(async () => ({
+        tokenAcceso: 'tok-admin',
+        venceEn: new Date(Date.now() + 300_000).toISOString(),
+        perfil: {
+          nombre: 'Dueño Demo',
+          esPlataforma: false,
+          roles: ['administracion'],
+          nombreNegocio: 'Local de prueba',
+        },
+      })),
+      salir: vi.fn(async () => undefined),
+      pedirRecuperacion: vi.fn(async () => undefined),
+      restablecerClave: vi.fn(async () => undefined),
+      aceptarInvitacion: vi.fn(async () => undefined),
+    };
+
+    window.history.replaceState(null, '', '/carta/productos/nuevo');
+    render(<AplicacionAdmin servicio={servicioSesion} servicioMenu={servicioMenu} />);
+
+    const nombreProducto = (await screen.findByLabelText('Nombre')) as HTMLInputElement;
+    fireEvent.change(nombreProducto, { target: { value: 'Producto Temporal' } });
+    expect(nombreProducto.value).toBe('Producto Temporal');
+
+    // Simula navegación con Atrás/Adelante hacia /carta/combos/nuevo
+    window.history.pushState(null, '', '/carta/combos/nuevo');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Agregar combo' })).toBeTruthy();
+    });
+    expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('');
+  });
 });

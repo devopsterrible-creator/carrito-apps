@@ -872,6 +872,7 @@ function ContenidoAdmin({
       if (esNuevoProducto) {
         return (
           <NuevoProductoPorRuta
+            key="nuevo-producto"
             categoriasEnCache={categoriasCache}
             categoriaInicialId={categoriaActivaCarta}
             servicio={servicioMenu}
@@ -905,6 +906,7 @@ function ContenidoAdmin({
       if (idEditarProducto) {
         return (
           <EditorProductoPorRuta
+            key={`editar-producto-${idEditarProducto}`}
             idProducto={idEditarProducto}
             productoEnCache={productosCache.get(idEditarProducto)}
             categoriasEnCache={categoriasCache}
@@ -974,6 +976,7 @@ function ContenidoAdmin({
       if (esNuevoCombo) {
         return (
           <NuevoProductoPorRuta
+            key="nuevo-combo"
             tipo="combo"
             categoriasEnCache={categoriasCache}
             servicio={servicioMenu}
@@ -1006,6 +1009,7 @@ function ContenidoAdmin({
       if (idEditarCombo) {
         return (
           <EditorProductoPorRuta
+            key={`editar-combo-${idEditarCombo}`}
             idProducto={idEditarCombo}
             tipoEsperado="combo"
             productoEnCache={productosCache.get(idEditarCombo)}

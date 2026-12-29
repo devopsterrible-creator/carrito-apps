@@ -31,7 +31,12 @@ import {
   type TipoProducto,
 } from './tipos';
 import { useOrdenPuntero } from './useOrdenPuntero';
-import { construirVigencia, normalizarDiasSemana } from './vigencia';
+import {
+  construirVigencia,
+  esVigenciaSiempre,
+  fechaVigenciaEnRango,
+  normalizarDiasSemana,
+} from './vigencia';
 
 type CampoFoco =
   | 'categoriaId'
@@ -47,7 +52,8 @@ interface ErroresFormulario {
   descripcionContenido?: string;
   precio?: string;
   vigencia?: string;
-  campoVigencia?: 'desde' | 'hasta';
+  vigenciaDesde?: string;
+  vigenciaHasta?: string;
 }
 
 function mismasListasIds(a: readonly string[], b: readonly string[]): boolean {
@@ -105,7 +111,7 @@ export function FormularioProducto({
     productoInicial ? formatearPrecioClp(productoInicial.precioClp) : '',
   );
   const [modoVigencia, setModoVigencia] = useState<ModoVigencia>(
-    productoInicial?.vigencia ? 'restringida' : 'siempre',
+    esVigenciaSiempre(productoInicial?.vigencia) ? 'siempre' : 'restringida',
   );
   const [vigenciaDesde, setVigenciaDesde] = useState(
     productoInicial?.vigencia?.desde ?? '',
@@ -450,15 +456,34 @@ export function FormularioProducto({
     if (esCombo && modoVigencia === 'restringida') {
       const d = vigenciaDesde.trim();
       const h = vigenciaHasta.trim();
-      if (!d && !h && vigenciaDias.length === 0) {
-        nuevosErrores.vigencia = 'Elige al menos una fecha o un día.';
-        nuevosErrores.campoVigencia = 'desde';
+      const badDesde = Boolean(vigenciaDesdeRef.current?.validity?.badInput);
+      const badHasta = Boolean(vigenciaHastaRef.current?.validity?.badInput);
+
+      if (badDesde) {
+        nuevosErrores.vigenciaDesde = 'Completa la fecha o bórrala.';
         if (!primerFoco) primerFoco = 'vigenciaDesde';
-      } else if (d && h && h < d) {
-        nuevosErrores.vigencia =
-          'La fecha de término no puede ser anterior a la de inicio.';
-        nuevosErrores.campoVigencia = 'hasta';
+      } else if (d && !fechaVigenciaEnRango(d)) {
+        nuevosErrores.vigenciaDesde = 'Revisa el año de la fecha.';
+        if (!primerFoco) primerFoco = 'vigenciaDesde';
+      }
+
+      if (badHasta) {
+        nuevosErrores.vigenciaHasta = 'Completa la fecha o bórrala.';
         if (!primerFoco) primerFoco = 'vigenciaHasta';
+      } else if (h && !fechaVigenciaEnRango(h)) {
+        nuevosErrores.vigenciaHasta = 'Revisa el año de la fecha.';
+        if (!primerFoco) primerFoco = 'vigenciaHasta';
+      }
+
+      if (!badDesde && !badHasta && !nuevosErrores.vigenciaDesde && !nuevosErrores.vigenciaHasta) {
+        if (!d && !h && vigenciaDias.length === 0) {
+          nuevosErrores.vigencia = 'Elige al menos una fecha o un día.';
+          if (!primerFoco) primerFoco = 'vigenciaDesde';
+        } else if (d && h && h < d) {
+          nuevosErrores.vigenciaHasta =
+            'La fecha de término no puede ser anterior a la de inicio.';
+          if (!primerFoco) primerFoco = 'vigenciaHasta';
+        }
       }
     }
 
@@ -711,40 +736,77 @@ export function FormularioProducto({
                   hasta={vigenciaHasta}
                   diasSemana={vigenciaDias}
                   error={errores.vigencia}
-                  campoConError={errores.campoVigencia}
+                  errorDesde={errores.vigenciaDesde}
+                  errorHasta={errores.vigenciaHasta}
                   disabled={bloqueadoPorGuardado}
                   desdeRef={vigenciaDesdeRef}
                   hastaRef={vigenciaHastaRef}
                   onCambiarModo={(nuevoModo) => {
                     setModoVigencia(nuevoModo);
-                    if (errores.vigencia) {
+                    if (
+                      errores.vigencia ||
+                      errores.vigenciaDesde ||
+                      errores.vigenciaHasta
+                    ) {
                       setErrores((prev) => {
                         const copia = { ...prev };
                         delete copia.vigencia;
-                        delete copia.campoVigencia;
+                        delete copia.vigenciaDesde;
+                        delete copia.vigenciaHasta;
                         return copia;
                       });
                     }
                   }}
                   onCambiarDesde={(valor) => {
                     setVigenciaDesde(valor);
-                    if (errores.vigencia) {
-                      setErrores((prev) => {
-                        const copia = { ...prev };
-                        delete copia.vigencia;
-                        delete copia.campoVigencia;
-                        return copia;
-                      });
-                    }
+                    setErrores((prev) => {
+                      if (!prev.vigencia && !prev.vigenciaDesde && !prev.vigenciaHasta) {
+                        return prev;
+                      }
+                      const copia = { ...prev };
+                      delete copia.vigencia;
+                      delete copia.vigenciaDesde;
+                      delete copia.vigenciaHasta;
+                      return copia;
+                    });
                   }}
                   onCambiarHasta={(valor) => {
                     setVigenciaHasta(valor);
-                    if (errores.vigencia) {
+                    setErrores((prev) => {
+                      if (!prev.vigencia && !prev.vigenciaHasta) {
+                        return prev;
+                      }
+                      const copia = { ...prev };
+                      delete copia.vigencia;
+                      delete copia.vigenciaHasta;
+                      return copia;
+                    });
+                  }}
+                  onBlurDesde={() => {
+                    if (!vigenciaDesdeRef.current?.validity?.badInput) {
                       setErrores((prev) => {
-                        const copia = { ...prev };
-                        delete copia.vigencia;
-                        delete copia.campoVigencia;
-                        return copia;
+                        if (
+                          prev.vigenciaDesde === 'Completa la fecha o bórrala.'
+                        ) {
+                          const copia = { ...prev };
+                          delete copia.vigenciaDesde;
+                          return copia;
+                        }
+                        return prev;
+                      });
+                    }
+                  }}
+                  onBlurHasta={() => {
+                    if (!vigenciaHastaRef.current?.validity?.badInput) {
+                      setErrores((prev) => {
+                        if (
+                          prev.vigenciaHasta === 'Completa la fecha o bórrala.'
+                        ) {
+                          const copia = { ...prev };
+                          delete copia.vigenciaHasta;
+                          return copia;
+                        }
+                        return prev;
                       });
                     }
                   }}
@@ -759,7 +821,6 @@ export function FormularioProducto({
                       setErrores((prev) => {
                         const copia = { ...prev };
                         delete copia.vigencia;
-                        delete copia.campoVigencia;
                         return copia;
                       });
                     }
