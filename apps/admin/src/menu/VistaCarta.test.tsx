@@ -581,4 +581,44 @@ describe('VistaCarta', () => {
     });
     expect(switchPrimero.getAttribute('aria-checked')).toBe('false');
   });
+
+  it('corta nombres largos sin espacios con wrap-anywhere y contenedor min-w-0', async () => {
+    const nombreLargo = 'ProductoSuperLargoSinEspaciosParaProbarCelular360px'.repeat(2);
+    const servicio: ServicioMenu = {
+      listarCategorias: vi.fn(async () => ({
+        elementos: [crearCategoriaPrueba('cat-1', 'Sándwiches')],
+        siguiente: null,
+      })),
+      crearCategoria: vi.fn(),
+      editarCategoria: vi.fn(),
+      ordenarCategorias: vi.fn(),
+      listarProductos: vi.fn(async () => ({
+        elementos: [crearProductoPrueba({ nombre: nombreLargo })],
+        siguiente: null,
+      })),
+      crearProducto: vi.fn(),
+      editarProducto: vi.fn(),
+      ordenarProductos: vi.fn(),
+      cambiarDisponibilidadProducto: vi.fn(),
+      subirFoto: vi.fn(),
+      listarGrupos: vi.fn(async () => ({ elementos: [], siguiente: null })),
+      crearGrupo: vi.fn(),
+      editarGrupo: vi.fn(),
+      cambiarDisponibilidadOpcion: vi.fn(),
+      guardarGruposDeProducto: vi.fn(),
+    };
+
+    render(
+      <VistaCarta
+        servicio={servicio}
+        onAgregarProducto={vi.fn()}
+        onEditarProducto={vi.fn()}
+      />,
+    );
+
+    const texto = await screen.findByText(nombreLargo);
+    expect(texto.className).toContain('wrap-anywhere');
+    expect(texto.className).toContain('min-w-0');
+    expect(texto.parentElement?.className).toContain('min-w-0');
+  });
 });

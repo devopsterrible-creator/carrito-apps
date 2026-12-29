@@ -18,6 +18,7 @@ import {
   formatearPrecioClp,
   leerPrecioClp,
 } from '@carrito/ui';
+import { CamposVigencia, type ModoVigencia } from './CamposVigencia';
 import { procesarFotoParaSubir } from './foto';
 import { calcularVistaPreviaPrecio, describirReglaSeleccion } from './opciones';
 import {
@@ -27,15 +28,32 @@ import {
   type GrupoOpciones,
   type Producto,
   type ServicioMenu,
+  type TipoProducto,
 } from './tipos';
 import { useOrdenPuntero } from './useOrdenPuntero';
+import {
+  construirVigencia,
+  esVigenciaSiempre,
+  fechaVigenciaEnRango,
+  normalizarDiasSemana,
+} from './vigencia';
 
-type CampoFoco = 'categoriaId' | 'nombre' | 'precio';
+type CampoFoco =
+  | 'categoriaId'
+  | 'nombre'
+  | 'descripcionContenido'
+  | 'precio'
+  | 'vigenciaDesde'
+  | 'vigenciaHasta';
 
 interface ErroresFormulario {
   categoriaId?: string;
   nombre?: string;
+  descripcionContenido?: string;
   precio?: string;
+  vigencia?: string;
+  vigenciaDesde?: string;
+  vigenciaHasta?: string;
 }
 
 function mismasListasIds(a: readonly string[], b: readonly string[]): boolean {
@@ -45,6 +63,7 @@ function mismasListasIds(a: readonly string[], b: readonly string[]): boolean {
 
 export interface FormularioProductoProps {
   modo: 'crear' | 'editar';
+  tipo?: TipoProducto;
   categorias: Categoria[];
   categoriaInicialId?: string;
   productoInicial?: Producto;
@@ -55,6 +74,7 @@ export interface FormularioProductoProps {
 
 export function FormularioProducto({
   modo,
+  tipo,
   categorias,
   categoriaInicialId,
   productoInicial,
@@ -62,9 +82,15 @@ export function FormularioProducto({
   onGuardado,
   onCancelar,
 }: FormularioProductoProps) {
+  const tipoEfectivo: TipoProducto = tipo ?? productoInicial?.tipo ?? 'producto';
+  const esCombo = tipoEfectivo === 'combo';
+  const etiquetaEntidad = esCombo ? 'combo' : 'producto';
+
   const idCategoria = useId();
   const idErrorCategoria = useId();
   const idDescripcion = useId();
+  const idContenido = useId();
+  const idErrorContenido = useId();
   const idFoto = useId();
   const idErrorFoto = useId();
 
@@ -77,9 +103,24 @@ export function FormularioProducto({
     productoInicial?.categoriaId ?? categoriaInicialId ?? categorias[0]?.id ?? '',
   );
   const [nombre, setNombre] = useState(productoInicial?.nombre ?? '');
+  const [descripcionContenido, setDescripcionContenido] = useState(
+    productoInicial?.descripcionContenido ?? '',
+  );
   const [descripcion, setDescripcion] = useState(productoInicial?.descripcion ?? '');
   const [precioTexto, setPrecioTexto] = useState(
     productoInicial ? formatearPrecioClp(productoInicial.precioClp) : '',
+  );
+  const [modoVigencia, setModoVigencia] = useState<ModoVigencia>(
+    esVigenciaSiempre(productoInicial?.vigencia) ? 'siempre' : 'restringida',
+  );
+  const [vigenciaDesde, setVigenciaDesde] = useState(
+    productoInicial?.vigencia?.desde ?? '',
+  );
+  const [vigenciaHasta, setVigenciaHasta] = useState(
+    productoInicial?.vigencia?.hasta ?? '',
+  );
+  const [vigenciaDias, setVigenciaDias] = useState<number[]>(() =>
+    normalizarDiasSemana(productoInicial?.vigencia?.diasSemana ?? []),
   );
   const [visible, setVisible] = useState(productoInicial?.visible ?? true);
   const [vistaPreviaFoto, setVistaPreviaFoto] = useState<string | null>(
@@ -116,7 +157,10 @@ export function FormularioProducto({
   const formularioRef = useRef<HTMLFormElement | null>(null);
   const categoriaRef = useRef<HTMLSelectElement | null>(null);
   const nombreRef = useRef<HTMLInputElement | null>(null);
+  const contenidoRef = useRef<HTMLTextAreaElement | null>(null);
   const precioRef = useRef<HTMLInputElement | null>(null);
+  const vigenciaDesdeRef = useRef<HTMLInputElement | null>(null);
+  const vigenciaHastaRef = useRef<HTMLInputElement | null>(null);
   const reintentarOpcionesRef = useRef<HTMLButtonElement | null>(null);
   const reintentarFotoRef = useRef<HTMLButtonElement | null>(null);
 
@@ -226,7 +270,10 @@ export function FormularioProducto({
   const enfocar = (campo: CampoFoco) => {
     if (campo === 'categoriaId') categoriaRef.current?.focus();
     else if (campo === 'nombre') nombreRef.current?.focus();
+    else if (campo === 'descripcionContenido') contenidoRef.current?.focus();
     else if (campo === 'precio') precioRef.current?.focus();
+    else if (campo === 'vigenciaDesde') vigenciaDesdeRef.current?.focus();
+    else if (campo === 'vigenciaHasta') vigenciaHastaRef.current?.focus();
   };
 
   const validarCampo = (campo: CampoFoco): string | undefined => {
@@ -234,7 +281,10 @@ export function FormularioProducto({
       return categoriaId ? undefined : 'Elige una categoría.';
     }
     if (campo === 'nombre') {
-      return nombre.trim() ? undefined : 'Ingresa el nombre del producto.';
+      return nombre.trim() ? undefined : `Ingresa el nombre del ${etiquetaEntidad}.`;
+    }
+    if (campo === 'descripcionContenido' && esCombo) {
+      return descripcionContenido.trim() ? undefined : 'Cuenta qué trae el combo.';
     }
     if (campo === 'precio') {
       const valor = leerPrecioClp(precioTexto);
@@ -245,7 +295,9 @@ export function FormularioProducto({
     return undefined;
   };
 
-  const validarAlSalir = (campo: CampoFoco) => {
+  const validarAlSalir = (
+    campo: 'categoriaId' | 'nombre' | 'descripcionContenido' | 'precio',
+  ) => {
     const mensaje = validarCampo(campo);
     setErrores((prev) => {
       if (!mensaje && !prev[campo]) return prev;
@@ -305,7 +357,7 @@ export function FormularioProducto({
         setProductoGuardado(actual);
         setGruposPendientesIds(gruposAGuardar);
         setErrorGuardarGrupos(
-          `Guardamos el producto, pero no sus opciones. ${obtenerMensajeErrorMenu(error)}`,
+          `Guardamos el ${etiquetaEntidad}, pero no sus opciones. ${obtenerMensajeErrorMenu(error)}`,
         );
         focoReintentarOpcionesRef.current = true;
         return;
@@ -321,7 +373,7 @@ export function FormularioProducto({
       } catch (error: unknown) {
         setProductoGuardado(actual);
         setErrorFoto(
-          `Guardamos el producto, pero no la foto. ${obtenerMensajeErrorMenu(error)}`,
+          `Guardamos el ${etiquetaEntidad}, pero no la foto. ${obtenerMensajeErrorMenu(error)}`,
         );
         focoReintentarFotoRef.current = true;
         return;
@@ -385,16 +437,60 @@ export function FormularioProducto({
     }
 
     const nuevosErrores: ErroresFormulario = {};
-    const orden: CampoFoco[] = ['categoriaId', 'nombre', 'precio'];
+    const orden: CampoFoco[] = esCombo
+      ? ['categoriaId', 'nombre', 'descripcionContenido', 'precio']
+      : ['categoriaId', 'nombre', 'precio'];
+    let primerFoco: CampoFoco | null = null;
     for (const campo of orden) {
       const msg = validarCampo(campo);
-      if (msg) nuevosErrores[campo] = msg;
+      if (msg) {
+        if (campo === 'categoriaId') nuevosErrores.categoriaId = msg;
+        else if (campo === 'nombre') nuevosErrores.nombre = msg;
+        else if (campo === 'descripcionContenido') {
+          nuevosErrores.descripcionContenido = msg;
+        } else if (campo === 'precio') nuevosErrores.precio = msg;
+        if (!primerFoco) primerFoco = campo;
+      }
     }
+
+    if (esCombo && modoVigencia === 'restringida') {
+      const d = vigenciaDesde.trim();
+      const h = vigenciaHasta.trim();
+      const badDesde = Boolean(vigenciaDesdeRef.current?.validity?.badInput);
+      const badHasta = Boolean(vigenciaHastaRef.current?.validity?.badInput);
+
+      if (badDesde) {
+        nuevosErrores.vigenciaDesde = 'Completa la fecha o bórrala.';
+        if (!primerFoco) primerFoco = 'vigenciaDesde';
+      } else if (d && !fechaVigenciaEnRango(d)) {
+        nuevosErrores.vigenciaDesde = 'Revisa el año de la fecha.';
+        if (!primerFoco) primerFoco = 'vigenciaDesde';
+      }
+
+      if (badHasta) {
+        nuevosErrores.vigenciaHasta = 'Completa la fecha o bórrala.';
+        if (!primerFoco) primerFoco = 'vigenciaHasta';
+      } else if (h && !fechaVigenciaEnRango(h)) {
+        nuevosErrores.vigenciaHasta = 'Revisa el año de la fecha.';
+        if (!primerFoco) primerFoco = 'vigenciaHasta';
+      }
+
+      if (!badDesde && !badHasta && !nuevosErrores.vigenciaDesde && !nuevosErrores.vigenciaHasta) {
+        if (!d && !h && vigenciaDias.length === 0) {
+          nuevosErrores.vigencia = 'Elige al menos una fecha o un día.';
+          if (!primerFoco) primerFoco = 'vigenciaDesde';
+        } else if (d && h && h < d) {
+          nuevosErrores.vigenciaHasta =
+            'La fecha de término no puede ser anterior a la de inicio.';
+          if (!primerFoco) primerFoco = 'vigenciaHasta';
+        }
+      }
+    }
+
     if (Object.keys(nuevosErrores).length > 0) {
       setErrores(nuevosErrores);
       setErrorGeneral(null);
-      const primero = orden.find((c) => Boolean(nuevosErrores[c]));
-      if (primero) enfocar(primero);
+      if (primerFoco) enfocar(primerFoco);
       return;
     }
 
@@ -413,13 +509,23 @@ export function FormularioProducto({
 
     const payload = {
       categoriaId,
-      tipo: productoInicial?.tipo ?? 'producto',
+      tipo: tipoEfectivo,
       nombre: nombre.trim(),
       precioClp,
       visible,
       descripcion: descripcion.trim() ? descripcion.trim() : null,
-      descripcionContenido: productoInicial?.descripcionContenido ?? null,
-      vigencia: productoInicial?.vigencia ?? null,
+      descripcionContenido: esCombo
+        ? descripcionContenido.trim()
+        : (productoInicial?.descripcionContenido ?? null),
+      vigencia: esCombo
+        ? modoVigencia === 'siempre'
+          ? null
+          : construirVigencia({
+              desde: vigenciaDesde,
+              hasta: vigenciaHasta,
+              diasSemana: vigenciaDias,
+            })
+        : (productoInicial?.vigencia ?? null),
     };
 
     const debeGuardarGrupos =
@@ -453,11 +559,15 @@ export function FormularioProducto({
       <div className="space-y-1">
         <h1 className="text-xl font-semibold text-texto">
           {modo === 'crear'
-            ? 'Agregar producto'
-            : `Editar ${productoInicial?.nombre ?? 'producto'}`}
+            ? esCombo
+              ? 'Agregar combo'
+              : 'Agregar producto'
+            : `Editar ${productoInicial?.nombre ?? etiquetaEntidad}`}
         </h1>
         <p className="text-sm text-texto-secundario">
-          El precio se guarda en pesos enteros. La foto se reduce antes de subir.
+          {esCombo
+            ? 'Define qué incluye el combo, su precio y cuándo se ofrece.'
+            : 'El precio se guarda en pesos enteros. La foto se reduce antes de subir.'}
         </p>
       </div>
 
@@ -477,7 +587,9 @@ export function FormularioProducto({
 
         <form ref={formularioRef} onSubmit={(e) => void manejarEnvio(e)} noValidate className="space-y-6">
           <fieldset className="border-0 p-0">
-            <legend className="text-base font-semibold text-texto mb-4">Datos del producto</legend>
+            <legend className="text-base font-semibold text-texto mb-4">
+              {esCombo ? 'Datos del combo' : 'Datos del producto'}
+            </legend>
             <div className="space-y-4">
               <div className="block space-y-1">
                 <label htmlFor={idCategoria} className="block text-sm font-medium text-texto">
@@ -540,6 +652,47 @@ export function FormularioProducto({
                 required
               />
 
+              {esCombo ? (
+                <div className="block space-y-1">
+                  <label htmlFor={idContenido} className="block text-sm font-medium text-texto">
+                    Qué trae
+                  </label>
+                  <textarea
+                    ref={contenidoRef}
+                    id={idContenido}
+                    name="descripcionContenido"
+                    rows={3}
+                    placeholder="Ej.: 2 completos italianos + bebida de 1,5 L"
+                    value={descripcionContenido}
+                    onChange={(e) => {
+                      setDescripcionContenido(e.target.value);
+                      if (errores.descripcionContenido) {
+                        setErrores((prev) => {
+                          const copia = { ...prev };
+                          delete copia.descripcionContenido;
+                          return copia;
+                        });
+                      }
+                    }}
+                    onBlur={() => validarAlSalir('descripcionContenido')}
+                    disabled={bloqueadoPorGuardado}
+                    aria-invalid={errores.descripcionContenido ? true : undefined}
+                    aria-describedby={errores.descripcionContenido ? idErrorContenido : undefined}
+                    className={`w-full rounded-control border bg-superficie px-3 py-2.5 text-sm text-texto placeholder:text-texto-tenue outline-none focus:ring-2 disabled:opacity-50 ${
+                      errores.descripcionContenido
+                        ? 'border-error focus:ring-error'
+                        : 'border-borde-fuerte focus:ring-marca'
+                    }`}
+                    required
+                  />
+                  {errores.descripcionContenido ? (
+                    <p id={idErrorContenido} role="alert" className="text-xs text-error">
+                      {errores.descripcionContenido}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="block space-y-1">
                 <label htmlFor={idDescripcion} className="block text-sm font-medium text-texto">
                   Descripción (opcional)
@@ -575,6 +728,105 @@ export function FormularioProducto({
                 disabled={bloqueadoPorGuardado}
                 required
               />
+
+              {esCombo ? (
+                <CamposVigencia
+                  modo={modoVigencia}
+                  desde={vigenciaDesde}
+                  hasta={vigenciaHasta}
+                  diasSemana={vigenciaDias}
+                  error={errores.vigencia}
+                  errorDesde={errores.vigenciaDesde}
+                  errorHasta={errores.vigenciaHasta}
+                  disabled={bloqueadoPorGuardado}
+                  desdeRef={vigenciaDesdeRef}
+                  hastaRef={vigenciaHastaRef}
+                  onCambiarModo={(nuevoModo) => {
+                    setModoVigencia(nuevoModo);
+                    if (
+                      errores.vigencia ||
+                      errores.vigenciaDesde ||
+                      errores.vigenciaHasta
+                    ) {
+                      setErrores((prev) => {
+                        const copia = { ...prev };
+                        delete copia.vigencia;
+                        delete copia.vigenciaDesde;
+                        delete copia.vigenciaHasta;
+                        return copia;
+                      });
+                    }
+                  }}
+                  onCambiarDesde={(valor) => {
+                    setVigenciaDesde(valor);
+                    setErrores((prev) => {
+                      if (!prev.vigencia && !prev.vigenciaDesde && !prev.vigenciaHasta) {
+                        return prev;
+                      }
+                      const copia = { ...prev };
+                      delete copia.vigencia;
+                      delete copia.vigenciaDesde;
+                      delete copia.vigenciaHasta;
+                      return copia;
+                    });
+                  }}
+                  onCambiarHasta={(valor) => {
+                    setVigenciaHasta(valor);
+                    setErrores((prev) => {
+                      if (!prev.vigencia && !prev.vigenciaHasta) {
+                        return prev;
+                      }
+                      const copia = { ...prev };
+                      delete copia.vigencia;
+                      delete copia.vigenciaHasta;
+                      return copia;
+                    });
+                  }}
+                  onBlurDesde={() => {
+                    if (!vigenciaDesdeRef.current?.validity?.badInput) {
+                      setErrores((prev) => {
+                        if (
+                          prev.vigenciaDesde === 'Completa la fecha o bórrala.'
+                        ) {
+                          const copia = { ...prev };
+                          delete copia.vigenciaDesde;
+                          return copia;
+                        }
+                        return prev;
+                      });
+                    }
+                  }}
+                  onBlurHasta={() => {
+                    if (!vigenciaHastaRef.current?.validity?.badInput) {
+                      setErrores((prev) => {
+                        if (
+                          prev.vigenciaHasta === 'Completa la fecha o bórrala.'
+                        ) {
+                          const copia = { ...prev };
+                          delete copia.vigenciaHasta;
+                          return copia;
+                        }
+                        return prev;
+                      });
+                    }
+                  }}
+                  onAlternarDia={(dia, marcado) => {
+                    setVigenciaDias((prev) => {
+                      if (marcado) {
+                        return normalizarDiasSemana([...prev, dia]);
+                      }
+                      return prev.filter((item) => item !== dia);
+                    });
+                    if (errores.vigencia) {
+                      setErrores((prev) => {
+                        const copia = { ...prev };
+                        delete copia.vigencia;
+                        return copia;
+                      });
+                    }
+                  }}
+                />
+              ) : null}
 
               <Casilla
                 etiqueta="Mostrar en la carta"
@@ -819,7 +1071,7 @@ export function FormularioProducto({
                   onClick={() => onGuardado(productoGuardado, modo === 'crear')}
                   disabled={guardando}
                 >
-                  Volver a la carta
+                  {esCombo ? 'Volver a combos' : 'Volver a la carta'}
                 </Boton>
               </>
             ) : (
@@ -828,7 +1080,9 @@ export function FormularioProducto({
                   {guardando
                     ? 'Guardando…'
                     : modo === 'crear'
-                      ? 'Agregar producto'
+                      ? esCombo
+                        ? 'Agregar combo'
+                        : 'Agregar producto'
                       : 'Guardar cambios'}
                 </Boton>
                 <Boton variante="secundario" onClick={onCancelar} disabled={guardando}>

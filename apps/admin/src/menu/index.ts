@@ -1,3 +1,8 @@
+export {
+  CamposVigencia,
+  type CamposVigenciaProps,
+  type ModoVigencia,
+} from './CamposVigencia';
 export { DialogoCategoria, type DialogoCategoriaProps } from './DialogoCategoria';
 export {
   FormularioGrupoOpciones,
@@ -57,6 +62,20 @@ export {
   type Producto,
   type ServicioMenu,
   type TipoProducto,
+  type Vigencia,
 } from './tipos';
+export {
+  DIAS_SEMANA_ORDENADOS,
+  FECHA_VIGENCIA_MAX,
+  FECHA_VIGENCIA_MIN,
+  construirVigencia,
+  describirVigencia,
+  esVigenciaSiempre,
+  fechaVigenciaEnRango,
+  formatearFechaVigencia,
+  normalizarDiasSemana,
+  type EntradaVigencia,
+} from './vigencia';
 export { VistaCarta, type VistaCartaProps } from './VistaCarta';
+export { VistaCombos, type VistaCombosProps } from './VistaCombos';
 export { VistaOpciones, type VistaOpcionesProps } from './VistaOpciones';

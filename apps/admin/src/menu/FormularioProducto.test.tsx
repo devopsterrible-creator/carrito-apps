@@ -535,4 +535,323 @@ describe('FormularioProducto', () => {
       ]);
     });
   });
+
+  it('en modo combo exige Qué trae, usa textos de combo y valida vigencia conservando lo escrito al cambiar a Siempre', async () => {
+    const crearProducto = vi.fn(async (datos) => ({
+      id: 'combo-nuevo',
+      ...datos,
+      descripcion: datos.descripcion ?? null,
+      descripcionContenido: datos.descripcionContenido ?? null,
+      vigencia: datos.vigencia ?? null,
+      fotoUrl: null,
+      disponible: true,
+      enVigencia: true,
+      gruposIds: [],
+    }));
+    const servicio = crearServicioStub({ crearProducto });
+    const onGuardado = vi.fn();
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        tipo="combo"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={onGuardado}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Agregar combo' })).toBeTruthy();
+
+    // Sin nombre ni Qué trae -> mensajes de combo
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+    await waitFor(() => {
+      expect(screen.getByText('Ingresa el nombre del combo.')).toBeTruthy();
+      expect(screen.getByText('Cuenta qué trae el combo.')).toBeTruthy();
+    });
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Combo Familiar' },
+    });
+    fireEvent.change(screen.getByLabelText('Qué trae'), {
+      target: { value: '2 completos italianos + bebida de 1,5 L' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '12900' } });
+
+    // Activar vigencia restringida sin fechas ni días -> error con foco
+    fireEvent.click(screen.getByLabelText('Solo en ciertas fechas o días'));
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+    await waitFor(() => {
+      expect(screen.getByText('Elige al menos una fecha o un día.')).toBeTruthy();
+    });
+
+    // Desde posterior a Hasta -> error
+    fireEvent.change(screen.getByLabelText('Desde'), {
+      target: { value: '2027-02-10' },
+    });
+    fireEvent.change(screen.getByLabelText('Hasta (último día incluido)'), {
+      target: { value: '2027-02-01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText('La fecha de término no puede ser anterior a la de inicio.'),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(
+        screen.getByLabelText('Hasta (último día incluido)'),
+      );
+    });
+
+    // Corregir Hasta, marcar Lunes y Martes, pasar a Siempre y volver -> conserva lo escrito
+    fireEvent.change(screen.getByLabelText('Hasta (último día incluido)'), {
+      target: { value: '2027-02-28' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lunes' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Martes' }));
+    expect(
+      screen.getByText('Lunes y martes, del 10-02-2027 al 28-02-2027'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Siempre'));
+    fireEvent.click(screen.getByLabelText('Solo en ciertas fechas o días'));
+    expect((screen.getByLabelText('Desde') as HTMLInputElement).value).toBe('2027-02-10');
+    expect(
+      (screen.getByLabelText('Hasta (último día incluido)') as HTMLInputElement).value,
+    ).toBe('2027-02-28');
+    expect((screen.getByRole('checkbox', { name: 'Lunes' }) as HTMLInputElement).checked).toBe(true);
+
+    // Guardar
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+    await waitFor(() => {
+      expect(crearProducto).toHaveBeenCalledWith({
+        categoriaId: 'cat-1',
+        tipo: 'combo',
+        nombre: 'Combo Familiar',
+        precioClp: 12900,
+        visible: true,
+        descripcion: null,
+        descripcionContenido: '2 completos italianos + bebida de 1,5 L',
+        vigencia: {
+          desde: '2027-02-10',
+          hasta: '2027-02-28',
+          diasSemana: [1, 2],
+        },
+      });
+      expect(onGuardado).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('en modo combo muestra mensajes de combo si fallan opciones o foto', async () => {
+    const grupos = [
+      {
+        id: 'grp-1',
+        nombre: 'Bebida',
+        minSeleccion: 0,
+        maxSeleccion: 1,
+        opciones: [{ id: 'op-1', nombre: 'Cola', precioExtraClp: 0, disponible: true }],
+      },
+    ];
+    const servicio = crearServicioStub({
+      listarGrupos: vi.fn(async () => ({ elementos: grupos, siguiente: null })),
+      guardarGruposDeProducto: vi.fn(async () => {
+        throw new ErrorMenu('sin_conexion');
+      }),
+    });
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        tipo="combo"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Combo Fallido' },
+    });
+    fireEvent.change(screen.getByLabelText('Qué trae'), {
+      target: { value: 'Completo + bebida' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '5000' } });
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Bebida/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Guardamos el combo, pero no sus opciones.',
+      );
+    });
+  });
+
+  it('rechaza fecha incompleta (badInput) con foco y limpia el error al borrar y salir del campo', async () => {
+    const crearProducto = vi.fn();
+    const servicio = crearServicioStub({ crearProducto });
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        tipo="combo"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Combo Fecha Incompleta' },
+    });
+    fireEvent.change(screen.getByLabelText('Qué trae'), {
+      target: { value: '2 completos + bebida' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '8900' } });
+
+    fireEvent.click(screen.getByLabelText('Solo en ciertas fechas o días'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lunes' }));
+
+    const inputHasta = screen.getByLabelText(
+      'Hasta (último día incluido)',
+    ) as HTMLInputElement;
+    let badInput = true;
+    Object.defineProperty(inputHasta, 'validity', {
+      configurable: true,
+      get: () => ({ badInput }),
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Completa la fecha o bórrala.')).toBeTruthy();
+      expect(inputHasta.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(inputHasta);
+    });
+    expect(crearProducto).not.toHaveBeenCalled();
+
+    // Al borrar la fecha incompleta (value sigue vacío), se limpia al salir del campo
+    badInput = false;
+    fireEvent.blur(inputHasta);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Completa la fecha o bórrala.')).toBeNull();
+    });
+  });
+
+  it('pone min/max en fechas, avisa "Revisa el año de la fecha." y "Revisa las fechas." fuera de 2020-2099', async () => {
+    const crearProducto = vi.fn();
+    const servicio = crearServicioStub({ crearProducto });
+
+    render(
+      <FormularioProducto
+        modo="crear"
+        tipo="combo"
+        categorias={CATEGORIAS}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Combo Año Malo' },
+    });
+    fireEvent.change(screen.getByLabelText('Qué trae'), {
+      target: { value: 'Sándwich + bebida' },
+    });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '6000' } });
+    fireEvent.click(screen.getByLabelText('Solo en ciertas fechas o días'));
+
+    const inputDesde = screen.getByLabelText('Desde') as HTMLInputElement;
+    const inputHasta = screen.getByLabelText(
+      'Hasta (último día incluido)',
+    ) as HTMLInputElement;
+
+    expect(inputDesde.getAttribute('min')).toBe('2020-01-01');
+    expect(inputDesde.getAttribute('max')).toBe('2099-12-31');
+    expect(inputHasta.getAttribute('min')).toBe('2020-01-01');
+    expect(inputHasta.getAttribute('max')).toBe('2099-12-31');
+
+    fireEvent.change(inputDesde, { target: { value: '0002-05-10' } });
+    expect(screen.getByText('Revisa las fechas.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
+    await waitFor(() => {
+      expect(screen.getByText('Revisa el año de la fecha.')).toBeTruthy();
+      expect(document.activeElement).toBe(inputDesde);
+    });
+    expect(crearProducto).not.toHaveBeenCalled();
+  });
+
+  it('al editar un combo con vigencia vacía o con los 7 días y sin fechas abre en modo Siempre', async () => {
+    const editarProducto = vi.fn(async (_id, datos) => ({
+      id: 'combo-vacio',
+      ...datos,
+      descripcion: null,
+      descripcionContenido: datos.descripcionContenido ?? null,
+      vigencia: datos.vigencia ?? null,
+      fotoUrl: null,
+      disponible: true,
+      enVigencia: true,
+      gruposIds: [],
+    }));
+    const servicio = crearServicioStub({ editarProducto });
+
+    const comboVacio: Producto = {
+      id: 'combo-vacio',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: 'Combo Siempre',
+      descripcion: null,
+      descripcionContenido: '2 completos',
+      precioClp: 8000,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: { desde: null, hasta: null, diasSemana: [] },
+      enVigencia: true,
+      gruposIds: [],
+    };
+
+    const { unmount } = render(
+      <FormularioProducto
+        modo="editar"
+        tipo="combo"
+        categorias={CATEGORIAS}
+        productoInicial={comboVacio}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+
+    expect((screen.getByLabelText('Siempre') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => {
+      expect(editarProducto).toHaveBeenCalledWith(
+        'combo-vacio',
+        expect.objectContaining({ vigencia: null }),
+      );
+    });
+    unmount();
+
+    const comboSieteDias: Producto = {
+      ...comboVacio,
+      vigencia: { desde: null, hasta: null, diasSemana: [1, 2, 3, 4, 5, 6, 7] },
+    };
+    render(
+      <FormularioProducto
+        modo="editar"
+        tipo="combo"
+        categorias={CATEGORIAS}
+        productoInicial={comboSieteDias}
+        servicio={servicio}
+        onGuardado={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('Siempre') as HTMLInputElement).checked).toBe(true);
+  });
 });

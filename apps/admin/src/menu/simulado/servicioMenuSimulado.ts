@@ -14,12 +14,50 @@ import {
   type PaginaProductos,
   type Producto,
   type ServicioMenu,
+  type Vigencia,
 } from '../tipos';
 
 export { MARCA_SIMULADO };
 
 const TAMANO_PAGINA = 10;
 const NOMBRE_FALLA_PRUEBA = 'Falla de prueba';
+
+const MAPA_DIA_SANTIAGO: Record<string, number> = {
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+  Sun: 7,
+};
+
+const FORMATEADOR_SANTIAGO = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Santiago',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  weekday: 'short',
+});
+
+function calcularEnVigencia(vigencia: Vigencia | null, instante: Date): boolean {
+  if (!vigencia) return true;
+  const partes = FORMATEADOR_SANTIAGO.formatToParts(instante);
+  const anio = partes.find((p) => p.type === 'year')?.value ?? '';
+  const mes = partes.find((p) => p.type === 'month')?.value ?? '';
+  const dia = partes.find((p) => p.type === 'day')?.value ?? '';
+  const diaCorto = partes.find((p) => p.type === 'weekday')?.value ?? '';
+  const fechaIso = `${anio}-${mes}-${dia}`;
+  const diaSemana = MAPA_DIA_SANTIAGO[diaCorto] ?? 1;
+
+  if (vigencia.desde && fechaIso < vigencia.desde) return false;
+  if (vigencia.hasta && fechaIso > vigencia.hasta) return false;
+  const dias = vigencia.diasSemana ?? [];
+  if (dias.length > 0 && dias.length < 7 && !dias.includes(diaSemana)) {
+    return false;
+  }
+  return true;
+}
 
 function esperar(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
@@ -211,7 +249,7 @@ function crearProductosIniciales(): Producto[] {
     });
   }
 
-  // 2 combos dentro de cat-1
+  // 12 combos en páginas de 10 (combo-1 y combo-2 siguen en cat-1)
   productos.push(
     {
       id: 'combo-1',
@@ -243,7 +281,115 @@ function crearProductosIniciales(): Producto[] {
       enVigencia: true,
       gruposIds: [],
     },
+    {
+      id: 'combo-3',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: 'Combo Vencido',
+      descripcion: 'Promoción finalizada.',
+      descripcionContenido: '2 churrascos + 2 bebidas.',
+      precioClp: 12900,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: { desde: '2025-01-01', hasta: '2025-12-31', diasSemana: [] },
+      enVigencia: false,
+      gruposIds: [],
+    },
+    {
+      id: 'combo-4',
+      categoriaId: 'cat-2',
+      tipo: 'combo',
+      nombre: 'Combo Futuro',
+      descripcion: 'Empieza próximamente.',
+      descripcionContenido: 'Papas grandes + salsa + bebida.',
+      precioClp: 6500,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: { desde: '2028-01-01', hasta: '2028-06-30', diasSemana: [] },
+      enVigencia: false,
+      gruposIds: [],
+    },
+    {
+      id: 'combo-5',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: 'Combo Semana',
+      descripcion: 'Ideal para almuerzo.',
+      descripcionContenido: 'Sándwich del día + bebida.',
+      precioClp: 7500,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: { desde: null, hasta: null, diasSemana: [1, 2, 3, 4, 5] },
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'combo-6',
+      categoriaId: 'cat-3',
+      tipo: 'combo',
+      nombre: 'Combo Oculto',
+      descripcion: null,
+      descripcionContenido: '2 bebidas + postre.',
+      precioClp: 5900,
+      fotoUrl: null,
+      disponible: true,
+      visible: false,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'combo-7',
+      categoriaId: 'cat-2',
+      tipo: 'combo',
+      nombre: 'Combo Agotado',
+      descripcion: null,
+      descripcionContenido: 'Papas + aros + bebida.',
+      precioClp: 7900,
+      fotoUrl: null,
+      disponible: false,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
+    {
+      id: 'combo-8',
+      categoriaId: 'cat-1',
+      tipo: 'combo',
+      nombre: NOMBRE_FALLA_PRUEBA,
+      descripcion: 'Rechaza disponibilidad, grupos y foto con sin_conexion.',
+      descripcionContenido: 'Completo + papas + bebida.',
+      precioClp: 8500,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    },
   );
+
+  for (let i = 9; i <= 12; i += 1) {
+    productos.push({
+      id: `combo-${i}`,
+      categoriaId: i % 2 === 0 ? 'cat-2' : 'cat-1',
+      tipo: 'combo',
+      nombre: `Combo Demo ${i}`,
+      descripcion: null,
+      descripcionContenido: `Incluye opción ${i} + bebida.`,
+      precioClp: 7000 + i * 300,
+      fotoUrl: null,
+      disponible: true,
+      visible: true,
+      vigencia: null,
+      enVigencia: true,
+      gruposIds: [],
+    });
+  }
 
   // Completa hasta 30 elementos distribuidos entre cat-2..cat-5
   const restoCategorias = ['cat-2', 'cat-3', 'cat-4', 'cat-5'];
@@ -271,6 +417,7 @@ function crearProductosIniciales(): Producto[] {
 
 export interface OpcionesServicioMenuSimulado {
   demoraMs?: number;
+  ahora?: () => Date;
 }
 
 /**
@@ -281,6 +428,7 @@ export function crearServicioMenuSimulado(
   opciones: OpcionesServicioMenuSimulado = {},
 ): ServicioMenu {
   const demoraMs = opciones.demoraMs ?? 150;
+  const ahora = opciones.ahora ?? (() => new Date());
   let categorias: Categoria[] = crearCategoriasIniciales();
   let productos: Producto[] = crearProductosIniciales();
   let grupos: GrupoOpciones[] = crearGruposIniciales();
@@ -345,9 +493,11 @@ export function crearServicioMenuSimulado(
       const inicio = filtros.cursor ? Number.parseInt(filtros.cursor, 10) : 0;
       const idx = Number.isNaN(inicio) || inicio < 0 ? 0 : inicio;
       const fin = idx + TAMANO_PAGINA;
+      const instante = ahora();
       return {
         elementos: filtrados.slice(idx, fin).map((p) => ({
           ...p,
+          enVigencia: calcularEnVigencia(p.vigencia, instante),
           gruposIds: [...p.gruposIds],
         })),
         siguiente: fin < filtrados.length ? String(fin) : null,
@@ -357,6 +507,7 @@ export function crearServicioMenuSimulado(
     async crearProducto(datos: CambioProducto): Promise<Producto> {
       await esperar(demoraMs);
       seqProd += 1;
+      const vigencia = datos.vigencia ?? null;
       const nuevo: Producto = {
         id: `prod-nuevo-${seqProd}`,
         categoriaId: datos.categoriaId,
@@ -368,8 +519,8 @@ export function crearServicioMenuSimulado(
         fotoUrl: null,
         disponible: true,
         visible: datos.visible,
-        vigencia: datos.vigencia ?? null,
-        enVigencia: true,
+        vigencia,
+        enVigencia: calcularEnVigencia(vigencia, ahora()),
         gruposIds: [],
       };
       productos.push(nuevo);
@@ -381,6 +532,7 @@ export function crearServicioMenuSimulado(
       const idx = productos.findIndex((p) => p.id === id);
       if (idx === -1) throw new ErrorMenu('desconocido');
       const actual = productos[idx];
+      const vigencia = datos.vigencia ?? null;
       const editado: Producto = {
         ...actual,
         categoriaId: datos.categoriaId,
@@ -390,7 +542,8 @@ export function crearServicioMenuSimulado(
         visible: datos.visible,
         descripcion: datos.descripcion?.trim() || null,
         descripcionContenido: datos.descripcionContenido ?? null,
-        vigencia: datos.vigencia ?? null,
+        vigencia,
+        enVigencia: calcularEnVigencia(vigencia, ahora()),
       };
       productos[idx] = editado;
       return { ...editado, gruposIds: [...editado.gruposIds] };

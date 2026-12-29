@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 
-export type IdPestanaCarta = 'productos' | 'opciones';
+export type IdPestanaCarta = 'productos' | 'opciones' | 'combos';
 
 export interface DefinicionPestanaCarta {
   id: IdPestanaCarta;
@@ -11,6 +11,7 @@ export interface DefinicionPestanaCarta {
 export const PESTANAS_CARTA: readonly DefinicionPestanaCarta[] = [
   { id: 'productos', etiqueta: 'Productos', ruta: '/carta' },
   { id: 'opciones', etiqueta: 'Opciones', ruta: '/carta/opciones' },
+  { id: 'combos', etiqueta: 'Combos y promociones', ruta: '/carta/combos' },
 ];
 
 export interface PestanasCartaProps {
